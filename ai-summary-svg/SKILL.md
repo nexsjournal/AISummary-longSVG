@@ -2,7 +2,7 @@
 name: ai-summary-svg
 display_name: "AI 年度总结 SVG"
 display_name_en: "AI Summary SVG"
-description: "当用户想做年度总结、年终项目回顾，或把过去一年在任一 AI Agent（WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等）上的项目、会话与交付记录做成可手动滚动的微信公众号动态 SVG 长图时使用。默认自动脱敏、不要求用户选风格，直出 8 套成品和一个推荐发布版。"
+description: "当用户想做年度总结、年终项目回顾，或把过去一年在任一 AI Agent（WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等）上的项目、会话与交付记录做成可手动滚动的微信公众号动态 SVG 长图时使用。默认自动脱敏，先出 8 套风格让用户挑一套再定稿；用户已指定风格时直接按该风格定稿。"
 description_zh: "把任意 AI Agent 的年度项目记录，一句直出成带动画的微信公众号 SVG 长图。"
 description_en: "Turn a year of AI Agent work into an animated, scrollable WeChat SVG long-form report."
 examples_zh:
@@ -21,7 +21,7 @@ author: "nexsjournal"
 
 - 总结对象是用户指定的 Agent，不在模板里写死 Codex。
 - 先做确定性事实聚合，再进入视觉叙事；数字不猜、不补造。
-- 用户一句话即可直出：默认生成 8 套风格、推荐直出版、手动滚动主版、定时叙事版和静态终态。
+- 先出 8 套风格供选择：用户已指定风格时直接定稿；未指定时先展示 8 套，等用户选定后用该风格生成 `final/`（用户说“你帮我选”时用默认推荐 `xdr-noir`）。同时提供手动滚动主版、定时叙事版和静态终态。
 - 公众号正文不使用 JS、`<style>`、渐变、滤镜、mask、clipPath 或跨对象交互。
 - 主交付版全页始终存在并可手动滚动，不会要求用户等待计时器把下一页展开。
 - 敏感项目默认自动隐藏或改为别名与区间；用户可补充不展示、仅展示或只给区间的项目。
@@ -33,9 +33,11 @@ author: "nexsjournal"
 1. **总结对象 `agent.name`**：WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex 等。可从用户原话、当前工作区或提供的数据中识别时，直接采用并在结果中说明，不再追问。
 2. **调用环境 `agent.invoked_in`**：Skill 当前运行平台。无法自动识别时才询问。
 3. **年份**：从用户原话或数据日期识别；用户说“今年”而当前年份尚未结束时，采用用户明确范围，不自行截断。
-4. **个人介绍（可选）**：只问一次：“开头要不要加一页个人介绍？可以给我昵称/名字、身份或在做的事，以及一句简介（都可选）；不想展示就跳过。” 用户在对话、工作区资料或历史中已给出时直接使用，不重复追问。
+4. **个人介绍（可选）**：只问一次：“封面之后要不要加一页个人介绍？可以给我昵称/名字、身份或在做的事，以及一句简介（都可选）；不想展示就跳过。” 用户在对话、工作区资料或历史中已给出时直接使用，不重复追问。
 
-前三项明确就直接继续。个人介绍只使用用户提供的内容，不猜测、不补造；`profile` 为空或 `"enabled": false` 时不生成这一页。用户已说“直接做/别问”或平台是一次性任务模式时，默认跳过个人介绍页；AI 展望页始终生成。风格不提问，因为一次会输出全部 8 套。
+前三项明确就直接继续。个人介绍只使用用户提供的内容，不猜测、不补造；`profile` 为空或 `"enabled": false` 时不生成这一页。用户已说“直接做/别问”或平台是一次性任务模式时，默认跳过个人介绍页；AI 展望页始终生成。
+
+风格：如果用户在最初请求里已经点名了风格（如“用杏色穿行”），直接把它作为 `--final-theme` 生成，不再追问。没有指定时，先运行一次 `--gallery` 生成 8 套，把 `gallery.html` 或各套 `preview.html` 给用户，并问一句：“你更喜欢哪一套？告诉我名字就行（比如杏色穿行、XDR 夜场），我用它定稿。” 用户选定后，再用 `--final-theme <key>` 重新生成，把该套复制到 `final/`。如果用户说“你帮我选 / 随便”，默认用推荐风格 `xdr-noir`。
 
 ## 展示边界
 
@@ -84,7 +86,7 @@ python3 scripts/aggregate_records.py \
 - 4 个核心项目
 - 产品、AI/Skill、内容品牌、游戏/实验四组项目索引
 
-已有汇总数据时，可直接按 [references/year-snapshot.schema.json](references/year-snapshot.schema.json) 生成快照。`daily`、`profile`、`outlook` 都是可选字段：`daily` 中若某天只有部分会话带 Token，该天不写入 `tokens`，整张热力图退化为“有记录 / 无记录”二元显示；`profile` 用于开场个人介绍；`outlook` 用于覆盖结尾展望的标题、要点与结语。旧版 `codex_turn_runtime_hours` 仍兼容，但新数据统一使用 `agent_turn_runtime_hours` 与 `agent.name`。
+已有汇总数据时，可直接按 [references/year-snapshot.schema.json](references/year-snapshot.schema.json) 生成快照。`daily`、`profile`、`outlook` 都是可选字段：`daily` 中若某天只有部分会话带 Token，该天不写入 `tokens`，整张热力图退化为“有记录 / 无记录”二元显示；`profile` 用于封面后的个人介绍；`outlook` 用于覆盖结尾展望的标题、要点与结语。旧版 `codex_turn_runtime_hours` 仍兼容，但新数据统一使用 `agent_turn_runtime_hours` 与 `agent.name`。
 
 ## 直出命令
 
@@ -105,7 +107,7 @@ python3 scripts/render_year.py \
 - 8 套独立风格目录与 `gallery.html`
 - `manifest.json`：Agent、年份、动效模式、最终风格与可见性摘要
 
-可指定直出风格，但默认不要停下来询问：
+用户已经指定风格（或用户已选定风格）时，用 `--final-theme` 生成：
 
 ```bash
 python3 scripts/render_year.py \
@@ -115,7 +117,7 @@ python3 scripts/render_year.py \
   --final-theme xdr-noir
 ```
 
-可用值：`xdr-noir`、`orvane-swiss`、`quad-montage`、`parasol-passing`、`kern-type`、`shutter-spread`、`riso-print`、`dial-index`。
+可用值：`xdr-noir`、`orvane-swiss`、`quad-montage`、`parasol-passing`、`kern-type`、`shutter-spread`、`riso-print`、`dial-index`。省略 `--final-theme` 时仍会生成全部 8 套并把推荐款放进 `final/`，但向用户交付前应确认最终风格——未指定时按上面的“先展示 8 套再问一句”处理。
 
 ## 动效契约
 
@@ -128,7 +130,7 @@ python3 scripts/render_year.py \
 
 ### 备选：定时叙事
 
-- `timeline-long.svg` 保留逐屏转场、入场和数字动画：标题与结语逐字显影，贴纸与卡片弹性落位并轻微回弹，装饰加入循环微光；全部只使用 SMIL。
+- `timeline-long.svg` 保留逐屏转场、入场和数字动画：标题与结语逐字显影，贴纸与卡片弹性落位并轻微回弹，装饰加入循环微光；每套使用不同的页面转场引导（如杏色穿行的落叶、百叶跨页的百叶上掀、套印错位的双版横移），全部只使用 SMIL。
 - `timeline-article.html` 使用定时画布逐屏展开。
 - 该模式适合发布前录屏或喜欢自动叙事的用户，不作为默认主版。
 
@@ -141,10 +143,10 @@ python3 scripts/render_year.py \
 8 套原创方向及其气质见 [references/style-library.md](references/style-library.md)。图片策略见 [references/image-assets.md](references/image-assets.md)。
 
 - 每套同时使用透明抠图素材、必要的整幅场景与 SVG 图形，不以代码硬画人物、纸张或立体物。
-- 可选开场个人页沿用同一套视觉语言，只展示用户提供的昵称、身份、简介与关键词；没有 `profile` 时整页省略。
+- 可选个人页位于封面之后，沿用同一套视觉语言，只展示用户提供的昵称、身份、简介与关键词；没有 `profile` 时整页省略。
 - 最后一页固定为“对 AI 的展望”：标题、引导句、最多 3 个要点与结语，底部自动写出下一年的“`YYYY` 见。”。
 - 透明图用 `meet` 完整显示，整幅照片才用 `slice`。
-- 图片分散到封面、屏幕内部、背景边缘、卡片与贴纸位，至少覆盖 5 屏。
+- 图片分散到封面、屏幕内部、背景边缘、卡片与贴纸位，至少覆盖 6 屏；同一贴纸不要在所有页面重复，按内容与留白选择位置。
 - 文字不压住表盘、图片主体或正文；卡片摘要按中英文词界换行。
 - 柱状图颜色表达明确语义，不靠难分辨的循环渐变。
 
@@ -160,7 +162,7 @@ python3 scripts/validate_svg.py path/to/output
 2. 打开 `final/preview.html`，在 390px 宽确认没有等待计时器才出现的页面。
 3. 检查文字是否越界、卡片溢出、标题碰撞、图片压字、柱状图图例与颜色。
 4. 检查逐日热力页：全年日期完整、月份标签不重叠、活跃格子供深仅来自完整每日 Token。
-5. 检查个人页只在提供 `profile` 时出现；展望页位于最后且包含下一年的“`YYYY` 见。”。
+5. 检查封面在最前、个人页只在提供 `profile` 时出现在封面之后；展望页位于最后且包含下一年的“`YYYY` 见。”。
 6. 检查 Agent 名称和年份是否替换完整，除项目专名外不应残留示例中的 `CODEX`。
 7. 检查隐藏项目是否进入 SVG、HTML 或 `manifest.json`。
 8. 检查 `final/article.html` 不包含定时撑高画布；`timeline-article.html` 才允许。

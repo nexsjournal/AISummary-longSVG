@@ -2150,7 +2150,7 @@ GALLERY_TEMPLATE = """<!doctype html>
 <header>
   <div class="eyebrow">YEAR IN AI / STYLE LIBRARY</div>
   <h1>先选气质，再生成年度总结。</h1>
-  <p>同一份真实年度数据，经过 8 套为公众号 SMIL SVG 重新设计的视觉系统。参考 MotionHarness 的产品展示、品牌宣传、讲解说明与头部动画短片，只抽取镜头语法与节奏，不复刻素材与版式。</p>
+  <p>同一份真实年度数据，经过 8 套为公众号 SMIL SVG 重新设计的视觉系统。每套只以镜头语法与节奏区分气质，素材与版式均为原创。</p>
   <div class="meta"><span class="pill">8 屏 / 约 45 秒</span><span class="pill">1080 × 15360</span><span class="pill">纯 SVG · 无 JS 正文</span><span class="pill">动态 + 静态双版本</span></div>
 </header>
 <main><div class="grid">__CARDS__</div></main>

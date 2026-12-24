@@ -19,6 +19,7 @@ from render_year_v2 import (  # noqa: E402
     activity_calendar,
     build_gallery,
     build_long_svg,
+    build_pages,
     draw_activity_page,
     draw_outlook_page,
     draw_profile_page,
@@ -261,7 +262,8 @@ class OutputTests(unittest.TestCase):
             self.assertEqual(scroll_root.attrib.get("viewBox"), "0 0 1080 21120")
             groups = [node for node in scroll_root if node.tag.endswith("}g")]
             self.assertEqual(len(groups), 11)
-            self.assertIn("Lin", "".join(groups[0].itertext()))
+            self.assertNotIn("Lin", "".join(groups[0].itertext()))
+            self.assertIn("Lin", "".join(groups[1].itertext()))
             self.assertIn("2028 见。", "".join(groups[-1].itertext()))
             timeline_root = ET.fromstring(timeline)
             self.assertEqual(timeline_root.attrib.get("viewBox"), "0 0 1080 21120")
@@ -295,6 +297,18 @@ class OutputTests(unittest.TestCase):
                 self.assertTrue(result["ok"], f"{theme}: {result['errors']}")
                 self.assertEqual(result["height"], 21120, theme)
             self.assertEqual(build_long_svg("xdr-noir", data, True).count("<svg"), 1)
+
+    def test_cover_then_profile_and_sticker_coverage(self) -> None:
+        data = aggregate_records(sample_records(), "WorkBuddy", 2027)
+        data["profile"] = {"name": "阿零", "role": "独立开发者", "bio": "用 AI 把想法做成作品。"}
+        data["_visibility"] = {"masked_count": 0, "hidden_count": 0, "has_restricted": False, "atlas_counts": {}}
+        for theme in THEMES:
+            pages = build_pages(theme, data, True)
+            self.assertEqual(len(pages), 11, theme)
+            self.assertNotIn("阿零", pages[0], theme)
+            self.assertIn("阿零", pages[1], theme)
+            self.assertIn("2028 见。", pages[-1], theme)
+            self.assertGreaterEqual(sum(page.count("<image") for page in pages), 12, theme)
 
 
 if __name__ == "__main__":

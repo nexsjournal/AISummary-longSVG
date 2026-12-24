@@ -36,7 +36,7 @@ Skill 不依赖某个 Agent 的私有日志目录。先确认两件事：
 
 建议提供 `duration_hours`、`turns`、`summary`、`workspace_dir`、`is_git_repo` 与 `repository`。如果平台记录了每条会话的 Token 消耗，可加 `tokens`（或 `total_tokens`）；聚合器只在同一天所有会话都有 Token 时才写入该日 `tokens`。也可以直接提供 `daily: [{"date": "2026-05-12", "sessions": 2, "tokens": 12000}]`。不要在只有月度或年度总量时反推每日分布；缺失 Token 时热力页会自动退化为“有记录 / 无记录”二元显示。完整示例见 [agent-records.example.json](agent-records.example.json)。
 
-年度快照还可包含两个可选的叙事字段：`profile` 用于开场个人介绍，例如 `{"name": "阿零", "role": "独立开发者", "bio": "一句话简介", "focus": ["AI 工作流", "产品设计"]}`；`outlook` 用于覆盖最后一页“对 AI 的展望”的标题、引导句、最多 3 条要点与结语。两者都必须来自用户提供的内容；不要从聊天记录里臆测真实姓名、职业或观点。没有 `profile` 时跳过个人介绍页；没有 `outlook` 时使用内置的通用展望文案。
+年度快照还可包含两个可选的叙事字段：`profile` 用于封面之后的个人介绍，例如 `{"name": "阿零", "role": "独立开发者", "bio": "一句话简介", "focus": ["AI 工作流", "产品设计"]}`；`outlook` 用于覆盖最后一页“对 AI 的展望”的标题、引导句、最多 3 条要点与结语。两者都必须来自用户提供的内容；不要从聊天记录里臆测真实姓名、职业或观点。没有 `profile` 时跳过个人介绍页；没有 `outlook` 时使用内置的通用展望文案。
 
 ```bash
 python3 scripts/aggregate_records.py \
