@@ -6,3 +6,5 @@ __pycache__/
 venv/
 examples/demo-agent-2026/style-library/
 examples/demo-agent-2026/privacy-demo/
+
+dist/

@@ -1,6 +1,18 @@
 ---
 name: ai-summary-svg
-description: 在 WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等环境中，把用户过去一年在任一 AI Agent 上的项目、会话、开发与交付记录，一次性制作成可手动滚动的微信公众号动态 SMIL SVG 长图。默认自动脱敏、不给用户增加风格选择题，直出 8 套成品和一个推荐发布版。
+display_name: "AI 年度总结 SVG"
+display_name_en: "AI Summary SVG"
+description: "当用户想做年度总结、年终项目回顾，或把过去一年在任一 AI Agent（WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等）上的项目、会话与交付记录做成可手动滚动的微信公众号动态 SVG 长图时使用。默认自动脱敏、不要求用户选风格，直出 8 套成品和一个推荐发布版。"
+description_zh: "把任意 AI Agent 的年度项目记录，一句直出成带动画的微信公众号 SVG 长图。"
+description_en: "Turn a year of AI Agent work into an animated, scrollable WeChat SVG long-form report."
+examples_zh:
+  - "用 ai-summary-svg，总结我 2026 年在 WorkBuddy 上的全部项目和开发记录。"
+  - "把我在 DeepSeek 这一年的项目和会话导出，做成一张公众号年度总结长图。"
+examples_en:
+  - "Summarize my 2026 WorkBuddy projects into a WeChat SVG year-in-review."
+  - "Turn my DeepSeek project export into an animated annual review long image."
+version: "1.0.0"
+author: "nexsjournal"
 ---
 
 # AI 年度总结 SVG
