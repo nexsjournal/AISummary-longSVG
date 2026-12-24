@@ -108,6 +108,488 @@
       "sessions": 8
     }
   ],
+  "daily": [
+    {
+      "date": "2026-05-02",
+      "sessions": 1,
+      "tokens": 5700
+    },
+    {
+      "date": "2026-05-03",
+      "sessions": 1,
+      "tokens": 6600
+    },
+    {
+      "date": "2026-05-04",
+      "sessions": 1,
+      "tokens": 6060
+    },
+    {
+      "date": "2026-05-06",
+      "sessions": 1,
+      "tokens": 6420
+    },
+    {
+      "date": "2026-05-17",
+      "sessions": 1,
+      "tokens": 3900
+    },
+    {
+      "date": "2026-05-18",
+      "sessions": 1,
+      "tokens": 4800
+    },
+    {
+      "date": "2026-05-19",
+      "sessions": 2,
+      "tokens": 9960
+    },
+    {
+      "date": "2026-05-20",
+      "sessions": 1,
+      "tokens": 5160
+    },
+    {
+      "date": "2026-05-21",
+      "sessions": 1,
+      "tokens": 4620
+    },
+    {
+      "date": "2026-05-23",
+      "sessions": 1,
+      "tokens": 4980
+    },
+    {
+      "date": "2026-05-24",
+      "sessions": 1,
+      "tokens": 5880
+    },
+    {
+      "date": "2026-05-25",
+      "sessions": 1,
+      "tokens": 5340
+    },
+    {
+      "date": "2026-06-02",
+      "sessions": 1,
+      "tokens": 6300
+    },
+    {
+      "date": "2026-06-03",
+      "sessions": 1,
+      "tokens": 5760
+    },
+    {
+      "date": "2026-06-05",
+      "sessions": 1,
+      "tokens": 6120
+    },
+    {
+      "date": "2026-06-06",
+      "sessions": 1,
+      "tokens": 7020
+    },
+    {
+      "date": "2026-06-07",
+      "sessions": 1,
+      "tokens": 6480
+    },
+    {
+      "date": "2026-06-09",
+      "sessions": 1,
+      "tokens": 6840
+    },
+    {
+      "date": "2026-06-20",
+      "sessions": 1,
+      "tokens": 4320
+    },
+    {
+      "date": "2026-06-21",
+      "sessions": 1,
+      "tokens": 5220
+    },
+    {
+      "date": "2026-06-22",
+      "sessions": 2,
+      "tokens": 10800
+    },
+    {
+      "date": "2026-06-23",
+      "sessions": 1,
+      "tokens": 5580
+    },
+    {
+      "date": "2026-06-24",
+      "sessions": 1,
+      "tokens": 5040
+    },
+    {
+      "date": "2026-06-26",
+      "sessions": 1,
+      "tokens": 5400
+    },
+    {
+      "date": "2026-07-02",
+      "sessions": 1,
+      "tokens": 5460
+    },
+    {
+      "date": "2026-07-04",
+      "sessions": 1,
+      "tokens": 5820
+    },
+    {
+      "date": "2026-07-05",
+      "sessions": 1,
+      "tokens": 6720
+    },
+    {
+      "date": "2026-07-06",
+      "sessions": 1,
+      "tokens": 6180
+    },
+    {
+      "date": "2026-07-08",
+      "sessions": 1,
+      "tokens": 6540
+    },
+    {
+      "date": "2026-07-09",
+      "sessions": 1,
+      "tokens": 7440
+    },
+    {
+      "date": "2026-07-10",
+      "sessions": 1,
+      "tokens": 6900
+    },
+    {
+      "date": "2026-07-12",
+      "sessions": 1,
+      "tokens": 7260
+    },
+    {
+      "date": "2026-07-23",
+      "sessions": 1,
+      "tokens": 4740
+    },
+    {
+      "date": "2026-07-24",
+      "sessions": 1,
+      "tokens": 5640
+    },
+    {
+      "date": "2026-07-25",
+      "sessions": 2,
+      "tokens": 11640
+    },
+    {
+      "date": "2026-07-26",
+      "sessions": 1,
+      "tokens": 6000
+    },
+    {
+      "date": "2026-08-02",
+      "sessions": 1,
+      "tokens": 6060
+    },
+    {
+      "date": "2026-08-03",
+      "sessions": 2,
+      "tokens": 12480
+    },
+    {
+      "date": "2026-08-04",
+      "sessions": 1,
+      "tokens": 6420
+    },
+    {
+      "date": "2026-08-05",
+      "sessions": 1,
+      "tokens": 5880
+    },
+    {
+      "date": "2026-08-07",
+      "sessions": 1,
+      "tokens": 6240
+    },
+    {
+      "date": "2026-08-08",
+      "sessions": 1,
+      "tokens": 7140
+    },
+    {
+      "date": "2026-08-09",
+      "sessions": 1,
+      "tokens": 6600
+    },
+    {
+      "date": "2026-08-11",
+      "sessions": 1,
+      "tokens": 6960
+    },
+    {
+      "date": "2026-08-12",
+      "sessions": 1,
+      "tokens": 7860
+    },
+    {
+      "date": "2026-08-13",
+      "sessions": 1,
+      "tokens": 7320
+    },
+    {
+      "date": "2026-08-15",
+      "sessions": 1,
+      "tokens": 7680
+    },
+    {
+      "date": "2026-08-26",
+      "sessions": 1,
+      "tokens": 5160
+    },
+    {
+      "date": "2026-09-04",
+      "sessions": 1,
+      "tokens": 5580
+    },
+    {
+      "date": "2026-09-05",
+      "sessions": 1,
+      "tokens": 6480
+    },
+    {
+      "date": "2026-09-06",
+      "sessions": 2,
+      "tokens": 13320
+    },
+    {
+      "date": "2026-09-07",
+      "sessions": 1,
+      "tokens": 6840
+    },
+    {
+      "date": "2026-09-08",
+      "sessions": 1,
+      "tokens": 6300
+    },
+    {
+      "date": "2026-09-10",
+      "sessions": 1,
+      "tokens": 6660
+    },
+    {
+      "date": "2026-09-11",
+      "sessions": 1,
+      "tokens": 7560
+    },
+    {
+      "date": "2026-09-12",
+      "sessions": 1,
+      "tokens": 7020
+    },
+    {
+      "date": "2026-09-14",
+      "sessions": 1,
+      "tokens": 7380
+    },
+    {
+      "date": "2026-09-15",
+      "sessions": 1,
+      "tokens": 8280
+    },
+    {
+      "date": "2026-09-16",
+      "sessions": 1,
+      "tokens": 7740
+    },
+    {
+      "date": "2026-09-18",
+      "sessions": 1,
+      "tokens": 8100
+    },
+    {
+      "date": "2026-10-07",
+      "sessions": 1,
+      "tokens": 6000
+    },
+    {
+      "date": "2026-10-08",
+      "sessions": 1,
+      "tokens": 6900
+    },
+    {
+      "date": "2026-10-09",
+      "sessions": 2,
+      "tokens": 14160
+    },
+    {
+      "date": "2026-10-10",
+      "sessions": 1,
+      "tokens": 7260
+    },
+    {
+      "date": "2026-10-11",
+      "sessions": 1,
+      "tokens": 6720
+    },
+    {
+      "date": "2026-10-13",
+      "sessions": 1,
+      "tokens": 7080
+    },
+    {
+      "date": "2026-10-14",
+      "sessions": 1,
+      "tokens": 7980
+    },
+    {
+      "date": "2026-10-15",
+      "sessions": 1,
+      "tokens": 7440
+    },
+    {
+      "date": "2026-10-17",
+      "sessions": 1,
+      "tokens": 7800
+    },
+    {
+      "date": "2026-10-18",
+      "sessions": 1,
+      "tokens": 8700
+    },
+    {
+      "date": "2026-10-19",
+      "sessions": 1,
+      "tokens": 8160
+    },
+    {
+      "date": "2026-10-21",
+      "sessions": 1,
+      "tokens": 8520
+    },
+    {
+      "date": "2026-11-10",
+      "sessions": 1,
+      "tokens": 6420
+    },
+    {
+      "date": "2026-11-11",
+      "sessions": 1,
+      "tokens": 7320
+    },
+    {
+      "date": "2026-11-12",
+      "sessions": 2,
+      "tokens": 15000
+    },
+    {
+      "date": "2026-11-13",
+      "sessions": 1,
+      "tokens": 7680
+    },
+    {
+      "date": "2026-11-14",
+      "sessions": 1,
+      "tokens": 7140
+    },
+    {
+      "date": "2026-11-16",
+      "sessions": 1,
+      "tokens": 7500
+    },
+    {
+      "date": "2026-11-17",
+      "sessions": 1,
+      "tokens": 8400
+    },
+    {
+      "date": "2026-11-18",
+      "sessions": 1,
+      "tokens": 7860
+    },
+    {
+      "date": "2026-11-20",
+      "sessions": 1,
+      "tokens": 8220
+    },
+    {
+      "date": "2026-11-21",
+      "sessions": 1,
+      "tokens": 9120
+    },
+    {
+      "date": "2026-11-22",
+      "sessions": 1,
+      "tokens": 8580
+    },
+    {
+      "date": "2026-11-24",
+      "sessions": 1,
+      "tokens": 8940
+    },
+    {
+      "date": "2026-12-02",
+      "sessions": 1,
+      "tokens": 9360
+    },
+    {
+      "date": "2026-12-13",
+      "sessions": 1,
+      "tokens": 6840
+    },
+    {
+      "date": "2026-12-14",
+      "sessions": 1,
+      "tokens": 7740
+    },
+    {
+      "date": "2026-12-15",
+      "sessions": 2,
+      "tokens": 15840
+    },
+    {
+      "date": "2026-12-16",
+      "sessions": 1,
+      "tokens": 8100
+    },
+    {
+      "date": "2026-12-17",
+      "sessions": 1,
+      "tokens": 7560
+    },
+    {
+      "date": "2026-12-19",
+      "sessions": 1,
+      "tokens": 7920
+    },
+    {
+      "date": "2026-12-20",
+      "sessions": 1,
+      "tokens": 8820
+    },
+    {
+      "date": "2026-12-21",
+      "sessions": 1,
+      "tokens": 8280
+    },
+    {
+      "date": "2026-12-23",
+      "sessions": 1,
+      "tokens": 8640
+    },
+    {
+      "date": "2026-12-24",
+      "sessions": 1,
+      "tokens": 9540
+    },
+    {
+      "date": "2026-12-25",
+      "sessions": 1,
+      "tokens": 9000
+    }
+  ],
   "flagship_lines": [
     {
       "name": "Atlas Notes",
@@ -169,5 +651,16 @@
   "_agent": {
     "name": "Demo Agent",
     "mark": "DEMO AGENT"
-  }
+  },
+  "profile": {
+    "name": "阿零",
+    "role": "独立开发者 / 产品设计",
+    "bio": "用 AI 把零散的想法做成可用的工具，也把过程记下来。",
+    "focus": [
+      "AI 工作流",
+      "产品设计",
+      "前端实验"
+    ]
+  },
+  "outlook": null
 }

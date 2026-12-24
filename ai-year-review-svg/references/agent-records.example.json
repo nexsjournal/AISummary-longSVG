@@ -14,6 +14,7 @@
       "category": "产品与应用",
       "duration_hours": 3.2,
       "turns": 18,
+      "tokens": 18400,
       "summary": "完成内容采集、审核流和发布看板",
       "is_git_repo": true
     },
@@ -24,6 +25,7 @@
       "category": "AI · Skill · Agent",
       "duration_hours": 1.8,
       "turns": 11,
+      "tokens": 9200,
       "summary": "补齐资料检索、引用核验与报告模板",
       "is_git_repo": true
     },

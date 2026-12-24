@@ -43,6 +43,7 @@ def build_records() -> dict:
                         "category": category,
                         "duration_hours": round(0.8 + (month % 4) * 0.35 + occurrence * 0.4, 2),
                         "turns": 4 + (project_index % 4) + occurrence * 2,
+                        "tokens": 1800 + month * 420 + project_index * 360 + occurrence * 900,
                         "summary": f"{summary}；完成第 {month} 月迭代与验证",
                         "is_git_repo": project_index < 5,
                         "repository": f"example/{project.lower().replace(' ', '-')}"
@@ -76,6 +77,12 @@ def main() -> None:
     snapshot["agent"]["vendor"] = "Example"
     snapshot["agent"]["source"] = "deterministic synthetic demo; contains no user data"
     snapshot["title"] = "2026 Demo Agent 年度项目总结"
+    snapshot["profile"] = {
+        "name": "阿零",
+        "role": "独立开发者 / 产品设计",
+        "bio": "用 AI 把零散的想法做成可用的工具，也把过程记下来。",
+        "focus": ["AI 工作流", "产品设计", "前端实验"],
+    }
     snapshot_path = data_root / "year_snapshot.json"
     snapshot_path.write_text(
         json.dumps(snapshot, ensure_ascii=False, indent=2),

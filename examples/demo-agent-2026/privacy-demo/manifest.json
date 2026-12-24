@@ -2,6 +2,8 @@
   "title": "2026 Demo Agent 年度项目总结",
   "agent": "Demo Agent",
   "year": "2026",
+  "screens": 11,
+  "has_profile": true,
   "motion_modes": {
     "primary": "manual-scroll",
     "primary_files": [
@@ -24,59 +26,59 @@
   "themes": [
     {
       "theme": "xdr-noir",
-      "scroll_kb": 440,
-      "timeline_kb": 471,
-      "static_kb": 437,
-      "article_kb": 440
+      "scroll_kb": 550,
+      "timeline_kb": 601,
+      "static_kb": 543,
+      "article_kb": 550
     },
     {
       "theme": "orvane-swiss",
-      "scroll_kb": 334,
-      "timeline_kb": 375,
-      "static_kb": 331,
-      "article_kb": 334
+      "scroll_kb": 395,
+      "timeline_kb": 448,
+      "static_kb": 388,
+      "article_kb": 395
     },
     {
       "theme": "quad-montage",
-      "scroll_kb": 494,
-      "timeline_kb": 526,
-      "static_kb": 491,
-      "article_kb": 494
+      "scroll_kb": 574,
+      "timeline_kb": 618,
+      "static_kb": 568,
+      "article_kb": 574
     },
     {
       "theme": "parasol-passing",
-      "scroll_kb": 510,
-      "timeline_kb": 543,
-      "static_kb": 507,
-      "article_kb": 510
+      "scroll_kb": 562,
+      "timeline_kb": 616,
+      "static_kb": 556,
+      "article_kb": 563
     },
     {
       "theme": "kern-type",
-      "scroll_kb": 478,
-      "timeline_kb": 512,
-      "static_kb": 476,
-      "article_kb": 478
+      "scroll_kb": 559,
+      "timeline_kb": 603,
+      "static_kb": 553,
+      "article_kb": 559
     },
     {
       "theme": "shutter-spread",
-      "scroll_kb": 475,
-      "timeline_kb": 504,
-      "static_kb": 472,
-      "article_kb": 475
+      "scroll_kb": 582,
+      "timeline_kb": 625,
+      "static_kb": 577,
+      "article_kb": 582
     },
     {
       "theme": "riso-print",
-      "scroll_kb": 505,
-      "timeline_kb": 537,
-      "static_kb": 503,
-      "article_kb": 505
+      "scroll_kb": 555,
+      "timeline_kb": 597,
+      "static_kb": 548,
+      "article_kb": 555
     },
     {
       "theme": "dial-index",
-      "scroll_kb": 497,
-      "timeline_kb": 544,
-      "static_kb": 495,
-      "article_kb": 497
+      "scroll_kb": 533,
+      "timeline_kb": 593,
+      "static_kb": 527,
+      "article_kb": 533
     }
   ],
   "visibility": {

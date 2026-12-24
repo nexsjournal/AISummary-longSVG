@@ -4,50 +4,65 @@
   "style_name": "表盘落字",
   "agent": "Demo Agent",
   "primary_motion": "manual_scroll",
-  "ambient_loops": 8,
+  "ambient_loops": 11,
   "width": 1080,
-  "height": 15360,
+  "height": 21120,
   "screens": [
     {
       "screen": 0,
-      "name": "封面",
+      "name": "关于我",
       "start": 0.0
     },
     {
       "screen": 1,
-      "name": "年度尺度",
+      "name": "封面",
       "start": 6.0
     },
     {
       "screen": 2,
-      "name": "月度节奏",
+      "name": "年度尺度",
       "start": 12.0
     },
     {
       "screen": 3,
-      "name": "时间去向",
+      "name": "月度节奏",
       "start": 18.0
     },
     {
       "screen": 4,
-      "name": "核心项目",
+      "name": "时间去向",
       "start": 24.0
     },
     {
       "screen": 5,
-      "name": "产品索引",
+      "name": "核心项目",
       "start": 30.0
     },
     {
       "screen": 6,
-      "name": "工具、内容与实验",
+      "name": "产品索引",
       "start": 36.0
     },
     {
       "screen": 7,
-      "name": "明年继续",
+      "name": "工具、内容与实验",
       "start": 42.0
+    },
+    {
+      "screen": 8,
+      "name": "逐日活跃",
+      "start": 48.0
+    },
+    {
+      "screen": 9,
+      "name": "明年继续",
+      "start": 54.0
+    },
+    {
+      "screen": 10,
+      "name": "AI 展望",
+      "start": 60.0
     }
   ],
-  "total_seconds": 45.2
+  "total_seconds": 63.2
 }

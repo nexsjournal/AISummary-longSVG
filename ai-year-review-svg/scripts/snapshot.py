@@ -80,6 +80,64 @@ def _agent_block(raw: dict, agent_override: str | None) -> dict:
     return agent
 
 
+def _clean_short(value, limit: int) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def _clean_profile(raw) -> dict | None:
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return None
+    profile = {
+        "name": _clean_short(raw.get("name") or raw.get("nickname") or raw.get("display_name"), 40),
+        "role": _clean_short(raw.get("role") or raw.get("title") or raw.get("identity"), 60),
+        "bio": _clean_short(raw.get("bio") or raw.get("intro") or raw.get("about"), 160),
+    }
+    focus_raw = raw.get("focus") or raw.get("tags") or raw.get("skills") or []
+    if isinstance(focus_raw, str):
+        focus_items = re.split(r"[·/、,，|]+", focus_raw)
+    elif isinstance(focus_raw, (list, tuple)):
+        focus_items = [str(item) for item in focus_raw]
+    else:
+        focus_items = []
+    profile["focus"] = []
+    for item in focus_items:
+        cleaned = _clean_short(item, 24)
+        if cleaned and cleaned not in profile["focus"]:
+            profile["focus"].append(cleaned)
+        if len(profile["focus"]) == 4:
+            break
+    if not any((profile["name"], profile["role"], profile["bio"], profile["focus"])):
+        return None
+    return profile
+
+
+def _clean_outlook(raw) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    outlook = {
+        "title": _clean_short(raw.get("title") or raw.get("headline"), 60),
+        "lead": _clean_short(raw.get("lead") or raw.get("subtitle"), 120),
+        "closing": _clean_short(raw.get("closing"), 60),
+    }
+    raw_points = raw.get("points") or []
+    if isinstance(raw_points, (str, dict)):
+        raw_points = [raw_points]
+    points = []
+    if isinstance(raw_points, list):
+        for item in raw_points[:3]:
+            if isinstance(item, dict):
+                title = _clean_short(item.get("title") or item.get("name"), 24)
+                text_value = _clean_short(item.get("text") or item.get("body") or item.get("description"), 80)
+            else:
+                title, text_value = "", _clean_short(item, 80)
+            if title or text_value:
+                points.append({"title": title, "text": text_value})
+    outlook["points"] = points
+    if not any((outlook["title"], outlook["lead"], outlook["closing"], outlook["points"])):
+        return None
+    return outlook
+
+
 def normalize_snapshot(
     raw: dict,
     agent_override: str | None = None,
@@ -137,6 +195,23 @@ def normalize_snapshot(
         {**item, "sessions": _as_int(item.get("sessions"))}
         for item in data.get("categories", [])
     ]
+    data["daily"] = []
+    for item in raw.get("daily", []):
+        day = str(item.get("date") or item.get("day") or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            continue
+        daily_item = {
+            **item,
+            "date": day,
+            "sessions": _as_int(item.get("sessions")),
+        }
+        if item.get("tokens") is not None:
+            daily_item["tokens"] = max(0, _as_int(item.get("tokens")))
+        else:
+            daily_item.pop("tokens", None)
+        data["daily"].append(daily_item)
+    data["profile"] = _clean_profile(raw.get("profile"))
+    data["outlook"] = _clean_outlook(raw.get("outlook"))
     data["flagship_lines"] = []
     for item in raw.get("flagship_lines", []):
         line = copy.deepcopy(item)
@@ -201,6 +276,28 @@ def validate_snapshot(data: dict) -> list[str]:
         errors.append("categories 最多 7 项，请先合并为前 6 项加“其他”")
     if len(data.get("flagship_lines") or []) > 4:
         errors.append("flagship_lines 最多保留 4 个项目")
+    daily = data.get("daily") or []
+    if daily:
+        dates = []
+        for item in daily:
+            day = str(item.get("date") or "")
+            try:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                    raise ValueError
+                date.fromisoformat(day)
+            except ValueError:
+                errors.append(f"daily.date 非法：{day or '空值'}")
+            dates.append(day)
+            if _as_int(item.get("sessions")) < 0:
+                errors.append(f"{day} 的 sessions 不能为负数")
+            if item.get("tokens") is not None and _as_int(item.get("tokens")) < 0:
+                errors.append(f"{day} 的 tokens 不能为负数")
+        if len(dates) != len(set(dates)):
+            errors.append("daily.date 不能重复")
+    if data.get("profile") is not None and not isinstance(data.get("profile"), dict):
+        errors.append("profile 必须是 JSON object")
+    if data.get("outlook") is not None and not isinstance(data.get("outlook"), dict):
+        errors.append("outlook 必须是 JSON object")
     return errors
 
 
@@ -273,6 +370,8 @@ def aggregate_records(
             skipped += 1
             continue
         category = str(raw.get("category") or raw.get("direction") or "其他").strip() or "其他"
+        token_raw = raw.get("tokens", raw.get("total_tokens"))
+        tokens = None if token_raw is None else max(0, _as_int(token_raw))
         records.append(
             {
                 **raw,
@@ -282,6 +381,7 @@ def aggregate_records(
                 "workspace_dir": str(raw.get("workspace_dir") or project),
                 "duration_hours": max(0.0, _as_number(raw.get("duration_hours", raw.get("hours")))),
                 "turns": max(0, _as_int(raw.get("turns", raw.get("completed_turns")))),
+                "tokens": tokens,
             }
         )
     if not records:
@@ -324,6 +424,20 @@ def aggregate_records(
         {"name": name, "sessions": count}
         for name, count in _top_with_other(category_counts, 7)
     ]
+
+    daily_rows = defaultdict(list)
+    for item in records:
+        daily_rows[item["_date"].isoformat()].append(item)
+    daily = []
+    for day in sorted(daily_rows):
+        rows = daily_rows[day]
+        entry = {
+            "date": day,
+            "sessions": len(rows),
+        }
+        if all(row["tokens"] is not None for row in rows):
+            entry["tokens"] = sum(row["tokens"] for row in rows)
+        daily.append(entry)
 
     project_rows = defaultdict(list)
     project_category = {}
@@ -414,6 +528,7 @@ def aggregate_records(
             },
             "monthly": monthly,
             "categories": categories,
+            "daily": daily,
             "flagship_lines": flagship,
             "project_atlas": project_atlas,
             "source_audit": {

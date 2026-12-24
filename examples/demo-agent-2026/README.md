@@ -6,7 +6,7 @@
 
 - `style-library/final/preview.html`：推荐 XDR 风格的直出预览。
 - `style-library/final/article.html`：可复制到公众号编辑器的正文。
-- `style-library/final/long.svg`：完整 8 屏始终可手动滚动的主版。
+- `style-library/final/long.svg`：完整 11 屏（含个人介绍）始终可手动滚动的主版。
 - `style-library/final/timeline-preview.html`：可选定时叙事版。
 - `style-library/gallery.html`：8 套风格入口。
 - `privacy-demo/gallery.html`：隐藏、别名和区间展示示例。

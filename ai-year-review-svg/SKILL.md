@@ -21,8 +21,9 @@ description: 在 WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Code
 1. **总结对象 `agent.name`**：WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex 等。可从用户原话、当前工作区或提供的数据中识别时，直接采用并在结果中说明，不再追问。
 2. **调用环境 `agent.invoked_in`**：Skill 当前运行平台。无法自动识别时才询问。
 3. **年份**：从用户原话或数据日期识别；用户说“今年”而当前年份尚未结束时，采用用户明确范围，不自行截断。
+4. **个人介绍（可选）**：只问一次：“开头要不要加一页个人介绍？可以给我昵称/名字、身份或在做的事，以及一句简介（都可选）；不想展示就跳过。” 用户在对话、工作区资料或历史中已给出时直接使用，不重复追问。
 
-若三者都明确，直接继续。风格不提问，因为一次会输出全部 8 套。
+前三项明确就直接继续。个人介绍只使用用户提供的内容，不猜测、不补造；`profile` 为空或 `"enabled": false` 时不生成这一页。用户已说“直接做/别问”或平台是一次性任务模式时，默认跳过个人介绍页；AI 展望页始终生成。风格不提问，因为一次会输出全部 8 套。
 
 ## 展示边界
 
@@ -51,7 +52,7 @@ description: 在 WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Code
 
 ### 通用记录 → 年度快照
 
-把有效顶层会话整理为 `records`，最短只需 `started_at`、`project`、`category`。记录示例见 [references/agent-records.example.json](references/agent-records.example.json)。
+把有效顶层会话整理为 `records`，最短只需 `started_at`、`project`、`category`；可选的 `tokens` 会按日聚合用于逐日热力分档。记录示例见 [references/agent-records.example.json](references/agent-records.example.json)。
 
 ```bash
 python3 scripts/aggregate_records.py \
@@ -66,11 +67,12 @@ python3 scripts/aggregate_records.py \
 
 - 总会话、活跃日、项目/工作现场、Agent 回合时长、完成回合和 Git 仓库
 - 1–12 个月的月度会话与活跃日
+- 逐日活跃记录 `daily`（`date`、`sessions`，以及 Token 完整时的 `tokens`）
 - 最多 7 个方向；超出时合并为前 6 项加“其他”
 - 4 个核心项目
 - 产品、AI/Skill、内容品牌、游戏/实验四组项目索引
 
-已有汇总数据时，可直接按 [references/year-snapshot.schema.json](references/year-snapshot.schema.json) 生成快照。旧版 `codex_turn_runtime_hours` 仍兼容，但新数据统一使用 `agent_turn_runtime_hours` 与 `agent.name`。
+已有汇总数据时，可直接按 [references/year-snapshot.schema.json](references/year-snapshot.schema.json) 生成快照。`daily`、`profile`、`outlook` 都是可选字段：`daily` 中若某天只有部分会话带 Token，该天不写入 `tokens`，整张热力图退化为“有记录 / 无记录”二元显示；`profile` 用于开场个人介绍；`outlook` 用于覆盖结尾展望的标题、要点与结语。旧版 `codex_turn_runtime_hours` 仍兼容，但新数据统一使用 `agent_turn_runtime_hours` 与 `agent.name`。
 
 ## 直出命令
 
@@ -86,7 +88,7 @@ python3 scripts/render_year.py \
 - `final/`：默认推荐风格的发布直出版
 - `final/article.html`：复制到公众号编辑器的正文 HTML
 - `final/preview.html`：390px 手动滚动预览
-- `final/long.svg`：全页始终存在、装饰持续运行的主 SVG
+- `final/long.svg`：10–11 屏（含个人介绍时 11 屏）全页始终存在、装饰持续运行的主 SVG
 - `final/timeline-preview.html`：可选的定时叙事预览
 - 8 套独立风格目录与 `gallery.html`
 - `manifest.json`：Agent、年份、动效模式、最终风格与可见性摘要
@@ -107,14 +109,14 @@ python3 scripts/render_year.py \
 
 ### 主版：手动滚动
 
-- `long.svg` 直接包含完整的 8 屏，不靠零高容器和定时画布撑开。
+- `long.svg` 直接包含完整的 10 或 11 屏，不靠零高容器和定时画布撑开。
 - 每个页面在打开时就处于最终可读状态。
 - 每屏保留一个不遮挡正文的 SMIL 装饰循环；用户可以立即下滑，不必等待 6 秒。
 - `article.html` 直接把完整长 SVG 放进正常文档流。
 
 ### 备选：定时叙事
 
-- `timeline-long.svg` 保留原来的逐屏转场、入场和数字动画。
+- `timeline-long.svg` 保留逐屏转场、入场和数字动画：标题与结语逐字显影，贴纸与卡片弹性落位并轻微回弹，装饰加入循环微光；全部只使用 SMIL。
 - `timeline-article.html` 使用定时画布逐屏展开。
 - 该模式适合发布前录屏或喜欢自动叙事的用户，不作为默认主版。
 
@@ -127,6 +129,8 @@ python3 scripts/render_year.py \
 8 套原创方向及其气质见 [references/style-library.md](references/style-library.md)。图片策略见 [references/image-assets.md](references/image-assets.md)。
 
 - 每套同时使用透明抠图素材、必要的整幅场景与 SVG 图形，不以代码硬画人物、纸张或立体物。
+- 可选开场个人页沿用同一套视觉语言，只展示用户提供的昵称、身份、简介与关键词；没有 `profile` 时整页省略。
+- 最后一页固定为“对 AI 的展望”：标题、引导句、最多 3 个要点与结语，底部自动写出下一年的“`YYYY` 见。”。
 - 透明图用 `meet` 完整显示，整幅照片才用 `slice`。
 - 图片分散到封面、屏幕内部、背景边缘、卡片与贴纸位，至少覆盖 5 屏。
 - 文字不压住表盘、图片主体或正文；卡片摘要按中英文词界换行。
@@ -143,9 +147,11 @@ python3 scripts/validate_svg.py path/to/output
 1. 打开 `gallery.html` 看 8 套差异和推荐标识。
 2. 打开 `final/preview.html`，在 390px 宽确认没有等待计时器才出现的页面。
 3. 检查文字是否越界、卡片溢出、标题碰撞、图片压字、柱状图图例与颜色。
-4. 检查 Agent 名称和年份是否替换完整，除项目专名外不应残留示例中的 `CODEX`。
-5. 检查隐藏项目是否进入 SVG、HTML 或 `manifest.json`。
-6. 检查 `final/article.html` 不包含定时撑高画布；`timeline-article.html` 才允许。
+4. 检查逐日热力页：全年日期完整、月份标签不重叠、活跃格子供深仅来自完整每日 Token。
+5. 检查个人页只在提供 `profile` 时出现；展望页位于最后且包含下一年的“`YYYY` 见。”。
+6. 检查 Agent 名称和年份是否替换完整，除项目专名外不应残留示例中的 `CODEX`。
+7. 检查隐藏项目是否进入 SVG、HTML 或 `manifest.json`。
+8. 检查 `final/article.html` 不包含定时撑高画布；`timeline-article.html` 才允许。
 
 ## 公众号硬约束
 

@@ -15,6 +15,7 @@ import json
 import math
 import re
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 from renderer_core import (
@@ -183,8 +184,9 @@ def cutout_image(
             f'<animate attributeName="opacity" values="0;1" begin="{fmt(base)}s" dur="0.5s" fill="freeze" {EASE}/>'
             f'<g transform="rotate({fmt(rotate - 9)} {fmt(cx)} {fmt(cy)})">'
             f'<animateTransform attributeName="transform" type="rotate" '
-            f'values="{fmt(rotate - 9)} {fmt(cx)} {fmt(cy)};{fmt(rotate)} {fmt(cx)} {fmt(cy)}" '
-            f'begin="{fmt(base)}s" dur="0.74s" fill="freeze" {EASE}/>{body}</g></g>'
+            f'values="{fmt(rotate - 9)} {fmt(cx)} {fmt(cy)};{fmt(rotate + 1.6)} {fmt(cx)} {fmt(cy)};{fmt(rotate)} {fmt(cx)} {fmt(cy)}" '
+            f'begin="{fmt(base)}s" dur="0.78s" fill="freeze" calcMode="spline" keyTimes="0;0.68;1" '
+            f'keySplines="0.2 0.8 0.2 1;0.2 0.8 0.2 1"/>{body}</g></g>'
         )
     if rotate:
         body = f'<g transform="rotate({fmt(rotate)} {fmt(cx)} {fmt(cy)})">{body}</g>'
@@ -193,7 +195,7 @@ def cutout_image(
     if motion == "zoom":
         return zoom(body, cx, cy, 0.9, base, 1.05, static)
     if motion == "pop":
-        return zoom(body, cx, cy, 0.8, base, 0.74, static)
+        return zoom(body, cx, cy, 0.78, base, 0.8, static)
     return rise(body, base, 0.8, static, 0, 30)
 
 
@@ -422,7 +424,16 @@ def wrap_text_smart(value: str, max_units: int) -> list[str]:
 
 
 def excerpt_lines(value: str, max_units: int, max_lines: int) -> list[str]:
-    lines = wrap_text_smart(value, max_units)
+    lines: list[str] = []
+    for line in wrap_text_smart(value, max_units):
+        line = line.strip()
+        while line and lines and line[0] in "，,。.；;、：:！!？?）)】]》”’…":
+            lines[-1] += line[0]
+            line = line[1:].lstrip()
+        if line:
+            lines.append(line)
+    if not lines:
+        return [""]
     if len(lines) <= max_lines:
         return lines
     trimmed = lines[:max_lines]
@@ -472,6 +483,177 @@ def month_note_short(data: dict) -> str:
 def _estimated_text_width(value: str, font_size: float) -> float:
     units_value = sum(0.58 if ord(char) < 128 else 1.0 for char in value)
     return units_value * font_size
+
+
+def fit_size(value: str, base: float, max_width: float, min_size: float = 44.0) -> float:
+    width = _estimated_text_width(str(value), 100)
+    if width <= 0:
+        return base
+    return max(min_size, min(base, max_width * 100 / width * 0.98))
+
+
+def fit_text(value: str, base: float, max_width: float, min_size: float = 44.0) -> tuple[str, float]:
+    text_value = re.sub(r"\s+", " ", str(value or "")).strip()
+    limit_units = max(4, int(max_width / (0.58 * min_size)))
+    text_value = truncate_units(text_value, limit_units)
+    return text_value, fit_size(text_value, base, max_width, min_size)
+
+
+def letter_stagger(
+    value: str,
+    x: float,
+    y: float,
+    size: float,
+    color: str,
+    weight=700,
+    anchor="start",
+    font=SANS,
+    spacing=0,
+    begin=0.0,
+    stagger=0.045,
+    dur=0.34,
+    static=False,
+    scale_x=1.0,
+):
+    attrs = (
+        f'x="{fmt(x)}" y="{fmt(y)}" font-size="{fmt(size)}" fill="{color}" font-family="{font}" '
+        f'font-weight="{fmt(weight)}" text-anchor="{anchor}"'
+        + (f' letter-spacing="{fmt(spacing)}"' if spacing else "")
+    )
+    content = str(value)
+    if static:
+        body = f'<text {attrs}>{html.escape(content)}</text>'
+    else:
+        pieces = []
+        index = 0
+        for char in content:
+            if char.isspace():
+                pieces.append("&#160;")
+                continue
+            delay = begin + index * stagger
+            index += 1
+            pieces.append(
+                f'<tspan opacity="0">{html.escape(char)}'
+                f'<animate attributeName="opacity" values="0;1" begin="{fmt(round(delay, 2))}s" dur="{fmt(dur)}s" '
+                f'fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.2 1"/></tspan>'
+            )
+        body = f'<text {attrs}>{"".join(pieces)}</text>'
+    if scale_x != 1.0:
+        body = f'<g transform="translate({fmt(x)} 0) scale({fmt(scale_x)} 1) translate({fmt(-x)} 0)">{body}</g>'
+    return body
+
+
+def focus_chips(
+    x: float,
+    y: float,
+    tags: list[str],
+    *,
+    fill: str,
+    stroke: str | None,
+    color: str,
+    font=SANS,
+    size: float = 20,
+    height: float = 44,
+    pad: float = 18,
+    gap: float = 10,
+    radius: float = 22,
+    max_width: float = 920,
+    center: bool = False,
+    begin: float = 0.0,
+    static: bool = True,
+) -> str:
+    items = [str(tag).strip() for tag in tags if str(tag).strip()]
+    if not items:
+        return ""
+    widths = [_estimated_text_width(tag, size) + pad * 2 for tag in items]
+    while len(items) > 1 and sum(widths) + gap * (len(items) - 1) > max_width:
+        items.pop()
+        widths.pop()
+    total = sum(widths) + gap * (len(items) - 1)
+    cursor = x + (max_width - total) / 2 if center else x
+    edge = f' stroke="{stroke}" stroke-width="1.5"' if stroke else ""
+    parts = []
+    for tag, width in zip(items, widths):
+        parts.append(
+            f'<rect x="{fmt(cursor)}" y="{fmt(y)}" width="{fmt(width)}" height="{fmt(height)}" rx="{fmt(radius)}" fill="{fill}"{edge}/>'
+        )
+        parts.append(text(cursor + width / 2, y + height * 0.5 + size * 0.36, tag, size, color, 600, "middle", font))
+        cursor += width + gap
+    return "".join(parts) if static else fade("".join(parts), begin, 0.5, static)
+
+
+def profile_content(data: dict) -> dict | None:
+    raw = data.get("profile")
+    if not isinstance(raw, dict) or raw.get("enabled") is False:
+        return None
+    name = str(raw.get("name") or raw.get("nickname") or raw.get("display_name") or "").strip()
+    role = str(raw.get("role") or raw.get("title") or raw.get("identity") or "").strip()
+    bio = str(raw.get("bio") or raw.get("intro") or raw.get("about") or "").strip()
+    focus_raw = raw.get("focus") or raw.get("tags") or raw.get("skills") or []
+    if isinstance(focus_raw, str):
+        focus_items = re.split(r"[·/、,，|]+", focus_raw)
+    elif isinstance(focus_raw, (list, tuple)):
+        focus_items = [str(item) for item in focus_raw]
+    else:
+        focus_items = []
+    tags = [item.strip() for item in focus_items if item.strip()][:4]
+    if not any((name, role, bio, tags)):
+        return None
+    agent = (data.get("_agent") or {}).get("name") or (data.get("agent") or {}).get("name") or "AI"
+    year = str(data.get("year") or "")
+    name = name or ("一位 AI 使用者" if not role else role)
+    role = role or "与 AI 一起做事的人"
+    bio = bio or f"{year} 年，和 {agent} 一起，把想法做成作品。"
+    return {
+        "name": name,
+        "role": role,
+        "bio": bio,
+        "tags": tags,
+        "agent": agent,
+        "year": year,
+    }
+
+
+OUTLOOK_DEFAULT_POINTS = [
+    ("更深的协作", "从问一句、答一句，到一起把一件事做完。"),
+    ("更小的工具", "能力被收进日常的工作流，而不是停在演示里。"),
+    ("更真的作品", "模型会继续更新；留下来的，是用它做出来的东西。"),
+]
+
+
+def outlook_content(data: dict) -> dict:
+    year = str(data.get("year") or "")
+    next_year = str(int(year) + 1) if year.isdigit() else "明年"
+    raw = data.get("outlook") if isinstance(data.get("outlook"), dict) else {}
+    title = str(raw.get("title") or raw.get("headline") or "").strip() or "AI 会继续向前。"
+    lead = str(raw.get("lead") or "").strip() or "方向、判断与作品，仍然由人给出。"
+    closing = str(raw.get("closing") or "").strip() or "继续，把想法做成作品。"
+    raw_points = raw.get("points")
+    points = []
+    if raw_points:
+        if isinstance(raw_points, (str, dict)):
+            raw_points = [raw_points]
+        for item in list(raw_points)[:3]:
+            if isinstance(item, dict):
+                point_title = str(item.get("title") or item.get("name") or "").strip() or "继续向前"
+                point_text = str(item.get("text") or item.get("body") or item.get("description") or "").strip()
+            else:
+                point_title, point_text = "继续向前", str(item).strip()
+            if point_title or point_text:
+                points.append((point_title, point_text))
+    if not points:
+        points = list(OUTLOOK_DEFAULT_POINTS)
+    agent = (data.get("_agent") or {}).get("name") or (data.get("agent") or {}).get("name") or "AI"
+    return {
+        "year": year,
+        "next_year": next_year,
+        "title": title,
+        "lead": lead,
+        "closing": closing,
+        "points": points,
+        "agent": agent,
+        "see_you": f"{next_year} 见。",
+    }
 
 
 def localize_snapshot_copy(svg: str, data: dict, theme: str | None = None) -> str:
@@ -594,10 +776,13 @@ def draw_xdr_screen(screen: int, data: dict, static: bool) -> str:
     base = screen * SCREEN_SECONDS
     parts = [f'<rect width="{WIDTH}" height="{SCREEN}" fill="#000000"/>']
 
+    if screen == 7:
+        return draw_activity_page("xdr-noir", data, static)
+
     if screen == 0:
         parts.append(fade(section_tab("CODEX  /  YEAR IN DISPLAY", 64, 86, p["muted"], MONO, 20), 0.08, 0.55, static))
         parts.append(fade(section_tab("2026", 1016, 86, p["muted"], MONO, 20, "end"), 0.14, 0.55, static))
-        parts.append(rise(text(540, 292, "把一年，显示出来。", 94, p["ink"], 700, "middle", SANS, -4), 0.2, 0.86, static, 0, 46))
+        parts.append(letter_stagger("把一年，显示出来。", 540, 292, 94, p["ink"], 700, "middle", SANS, -4, 0.36, 0.055, 0.4, static))
         parts.append(fade(text(540, 356, "极亮的高光，极深的留白。所有数字都来自本地记录。", 27, p["muted"], 400, "middle"), 0.48, 0.64, static))
         parts.append(xdr_display_object(p, 64, 420, 952, 0.56, static))
         metrics = [
@@ -823,6 +1008,9 @@ def draw_orvane_screen(screen: int, data: dict, static: bool) -> str:
     base = screen * SCREEN_SECONDS
     parts = [orvane_background(p, screen)]
 
+    if screen == 7:
+        return draw_activity_page("orvane-swiss", data, static)
+
     if screen == 0:
         parts.append(fade(text(64, 94, "AI + WORK  /  ANNUAL SPECIMEN", 23, p["ink"], 700, "start", MONO, 1.5), 0.08, 0.56, static))
         parts.append(fade(text(1016, 94, "2026  /  VOL. 01", 21, p["muted"], 700, "end", MONO, 1.2), 0.14, 0.56, static))
@@ -1007,12 +1195,12 @@ def draw_orvane_screen(screen: int, data: dict, static: bool) -> str:
         parts.append(fade(text(64, 1802, "省略号背后，是完整保留的年度工作记录。", 28, p["muted"], 400), base + 1.4, 0.52, static))
         return "".join(parts)
 
-    parts.append(fade(text(64, 96, "FIG. 08  /  CONTINUE", 22, p["ink"], 700, "start", MONO, 1.5), base + 0.08, 0.54, static))
+    parts.append(fade(text(64, 96, "FIG. 09  /  CONTINUE", 22, p["ink"], 700, "start", MONO, 1.5), base + 0.08, 0.54, static))
     parts.append(line(64, 126, 1016, 126, base + 0.12, static, p["ink"], 2))
     parts.append(rise(text(54, 438, "继续，", 170, p["ink"], 700, "start", SANS, -6), base + 0.2, 0.86, static, 0, 52))
     parts.append(rise(text(54, 612, "把想法做成作品。", 112, p["ink"], 700, "start", SANS, -4), base + 0.36, 0.86, static, 0, 52))
     parts.append(cutout_image("cutouts/orvane-fold.png", 722, 206, 278, 274, base + 0.64, static, rotate=2, settle=True))
-    parts.append(fade(text(722, 516, "PLATE 08 / FOLD", 16, p["muted"], 700, "start", MONO, 1.1), base + 0.82, 0.48, static))
+    parts.append(fade(text(722, 516, "PLATE 09 / FOLD", 16, p["muted"], 700, "start", MONO, 1.1), base + 0.82, 0.48, static))
     parts.append(line(64, 700, 1016, 700, base + 0.64, static, p["accent"], 7))
     parts.append(rise(text(64, 850, "2026  →  2027", 74, p["accent"], 700), base + 0.84, 0.74, static, 0, 34))
     parts.append(fade(text(64, 1010, "Codex 没有替我做决定。", 48, p["ink"], 700), base + 1.02, 0.62, static))
@@ -1075,11 +1263,14 @@ def draw_quad_screen(screen: int, data: dict, static: bool) -> str:
     dark = p["accent2"]
     parts = [f'<rect width="1080" height="1920" fill="{p["bg"]}"/>']
 
+    if screen == 7:
+        return draw_activity_page("quad-montage", data, static)
+
     if screen == 0:
         parts.append(f'<rect x="556" y="0" width="524" height="620" fill="{orange}"/>')
         parts.append(halftone_dots(64, 640, 4, 8, 16, 2.2, orange, 0.2))
         parts.append(fade(text(64, 92, "CODEX / ANNUAL FILM / 2026", 20, ink, 700, "start", MONO, 1.3), 0.1, 0.46, static))
-        parts.append(rise(text(48, 382, str(totals["valid_top_level_sessions"]), 232, ink, 700, "start", SANS, -10), 0.2, 0.82, static, 0, 42))
+        parts.append(letter_stagger(str(totals["valid_top_level_sessions"]), 48, 382, 232, ink, 700, "start", SANS, -10, 0.36, 0.09, 0.42, static))
         parts.append(fade(text(64, 448, "次协作，四个窗口同时推进。", 28, ink, 600), 0.42, 0.54, static))
         parts.append(fade(text(64, 502, "一部按章节剪出的年度短片。", 25, sub, 500), 0.52, 0.52, static))
         window_card = (
@@ -1117,7 +1308,7 @@ def draw_quad_screen(screen: int, data: dict, static: bool) -> str:
         parts.append(rise(f'<rect x="0" y="1620" width="1080" height="300" fill="{orange}"/>', 1.26, 0.72, static, 0, 30))
         parts.append(rise(text(64, 1742, "2026 → 2027", 84, ink, 700, "start", SANS, -4), 1.36, 0.66, static, 0, 28))
         parts.append(fade(text(64, 1808, "一年拍完，明年继续。", 32, ink, 600), 1.5, 0.52, static))
-        parts.append(fade(text(1016, 1738, "CUT / 08 CHAPTERS", 18, ink, 700, "end", MONO, 1.2), 1.5, 0.46, static))
+        parts.append(fade(text(1016, 1738, "CUT / 09 CHAPTERS", 18, ink, 700, "end", MONO, 1.2), 1.5, 0.46, static))
         return "".join(parts)
 
     if screen == 1:
@@ -1377,6 +1568,9 @@ def draw_parasol_screen(screen: int, data: dict, static: bool) -> str:
     base = screen * SCREEN_SECONDS
     parts = [parasol_background(p, screen, base, static)]
 
+    if screen == 7:
+        return draw_activity_page("parasol-passing", data, static)
+
     if screen == 0:
         parts = [f'<rect width="1080" height="1920" fill="{p["bg"]}"/>']
         parts.append(raster_image("parasol-cover.jpg", 0, 0, 1080, 1350, 0.12, static))
@@ -1610,6 +1804,9 @@ def draw_kern_screen(screen: int, data: dict, static: bool) -> str:
     base = screen * SCREEN_SECONDS
     parts = [kern_background(p, screen, base, static)]
 
+    if screen == 7:
+        return draw_activity_page("kern-type", data, static)
+
     if screen == 0:
         parts.append(fade(text(72, 122, "CODEX / 2026", 26, p["accent2"], 700, "start", MONO, 1.4), 0.1, 0.48, static))
         parts.append(zoom(kern_text(28, 596, "2026", 330, p["accent"], 800, 0.71, "start", -10), 330, 450, 1.03, 0.16, 1.0, static))
@@ -1786,7 +1983,7 @@ def draw_kern_screen(screen: int, data: dict, static: bool) -> str:
 
 
 def shutter_background(p: dict, screen: int, base: float, static: bool):
-    on_red = screen in (1, 3, 5, 7)
+    on_red = screen in (1, 3, 5, 7, 8)
     bg = p["accent"] if on_red else p["bg"]
     fg = p["on_accent"] if on_red else p["ink"]
     parts = [f'<rect width="1080" height="1920" fill="{bg}"/>']
@@ -1804,7 +2001,7 @@ def shutter_background(p: dict, screen: int, base: float, static: bool):
     parts.append("".join(slats))
     parts.append(
         fade(text(58, 52, "CODEX ANNUAL / 2026", 18, fg, 700, "start", MONO, 1.3), base + 0.04, 0.42, static)
-        + fade(text(1022, 52, f"CHAPTER {screen + 1:02d} / 08", 18, fg, 700, "end", MONO, 1.3), base + 0.04, 0.42, static)
+        + fade(text(1022, 52, f"CHAPTER {screen + 1:02d} / 09", 18, fg, 700, "end", MONO, 1.3), base + 0.04, 0.42, static)
         + f'<path d="M 0 80 H 1080" stroke="{fg}" stroke-width="2" opacity="0.34"/>'
     )
     return "".join(parts)
@@ -1819,10 +2016,13 @@ def draw_shutter_screen(screen: int, data: dict, static: bool) -> str:
     base = screen * SCREEN_SECONDS
     cream = p["on_accent"]
     red = p["accent"]
-    on_red = screen in (1, 3, 5, 7)
+    on_red = screen in (1, 3, 5, 7, 8)
     fg = cream if on_red else p["ink"]
     sub = "#FFE0D6" if on_red else p["muted"]
     parts = [shutter_background(p, screen, base, static)]
+
+    if screen == 7:
+        return draw_activity_page("shutter-spread", data, static)
 
     def chapter(index: int, subtitle: str) -> str:
         return (
@@ -1831,7 +2031,7 @@ def draw_shutter_screen(screen: int, data: dict, static: bool) -> str:
         )
 
     if screen == 0:
-        parts.append(chapter(0, "八章，从一张空白页开始。"))
+        parts.append(chapter(0, "九章，从一张空白页开始。"))
         parts.append(rise(text(4, 650, "Codex.", 168, p["ink"], 700, "start", SANS, -6), 0.24, 0.84, static, 0, 46))
         parts.append(fade(text(64, 760, data["title"], 44, p["ink"], 700), 0.48, 0.56, static))
         parts.append(fade(text(64, 818, "一份可以逐页翻开的年度工作杂志。", 26, p["muted"], 500), 0.58, 0.52, static))
@@ -1839,7 +2039,7 @@ def draw_shutter_screen(screen: int, data: dict, static: bool) -> str:
             f'<rect x="604" y="400" width="420" height="700" fill="{red}"/>'
             + cutout_image("cutouts/shutter-curl.png", 926, 386, 108, 125, 0, True, rotate=15)
             + text(632, 644, "2026", 136, cream, 700, "start", SANS, -6)
-            + text(634, 712, "八章，继续翻页。", 36, cream, 600)
+            + text(634, 712, "九章，继续翻页。", 36, cream, 600)
             + f'<path d="M 634 752 H 986" stroke="{cream}" stroke-width="4" opacity="0.8"/>'
             + text(634, 818, f"{totals['valid_top_level_sessions']} 次协作", 28, cream, 600, "start", MONO)
             + text(634, 866, f"{totals['active_days']} 个活跃日", 28, cream, 600, "start", MONO)
@@ -2060,8 +2260,11 @@ def draw_riso_screen(screen: int, data: dict, static: bool) -> str:
         halftone_dots(760, 70, 4, 12, 14, 2.0, p["accent"], 0.18),
         combined_lines([(64, 122, 1016, 122), (64, 1794, 1016, 1794)], p["line"], 2, 0.86),
         fade(text(64, 84, "TWO-COLOUR PRESS / CODEX 2026", 19, p["ink"], 700, "start", MONO, 1.2), base + 0.04, 0.42, static),
-        fade(text(1016, 84, f"EDITION {screen + 1:02d}/08", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
+        fade(text(1016, 84, f"EDITION {screen + 1:02d}/09", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
     ]
+
+    if screen == 7:
+        return draw_activity_page("riso-print", data, static)
 
     if screen == 0:
         parts.append(rise(riso_text(56, 366, "A YEAR", 152, p["ink"], p["accent"], p["accent2"], 800, "start", -6), 0.16, 0.76, static, 0, 38))
@@ -2069,7 +2272,7 @@ def draw_riso_screen(screen: int, data: dict, static: bool) -> str:
         parts.append(cutout_image("cutouts/riso-sun.png", 766, 208, 264, 267, 0.36, static, rotate=8, settle=True))
         parts.append(riso_stamp(p, 842, 614, 118, 0.5, static, "2026"))
         parts.append(fade(text(64, 654, data["title"], 48, p["ink"], 800), 0.56, 0.54, static))
-        parts.append(fade(text(64, 712, "一年工作，压成两块油墨和八个章节。", 27, p["ink2"], 500), 0.66, 0.52, static))
+        parts.append(fade(text(64, 712, "一年工作，压成两块油墨和九个章节。", 27, p["ink2"], 500), 0.66, 0.52, static))
         parts.append(rise(f'<rect x="64" y="892" width="952" height="458" fill="{p["accent2"]}"/>', 0.72, 0.76, static, 0, 36))
         parts.append(fade(text(102, 976, "ANNUAL ISSUE / LOCAL RECORD", 21, p["bg"], 700, "start", MONO, 1.2), 0.88, 0.48, static))
         parts.append(rise(text(100, 1162, "把想法，印成作品。", 72, p["bg"], 800), 0.94, 0.72, static, 0, 34))
@@ -2255,12 +2458,15 @@ def draw_dial_screen(screen: int, data: dict, static: bool) -> str:
     peak_angle = 192 + (156 * peak_index / max(1, len(months) - 1))
     parts = [f'<rect width="1080" height="1920" fill="{p["bg"]}"/>']
 
+    if screen == 7:
+        return draw_activity_page("dial-index", data, static)
+
     if screen == 0:
         parts.append(fade(text(64, 86, "CODEX  /  YEAR IN NUMBERS", 20, p["muted"], 700, "start", MONO, 1.4), 0.06, 0.46, static))
         parts.append(fade(text(1016, 86, "2026", 20, p["muted"], 700, "end", MONO, 1.4), 0.1, 0.46, static))
         parts.append(cutout_image("cutouts/dial-index.png", 64, 122, 112, 32, 0.14, static, motion="fade", opacity=0.9))
         parts.append(cutout_image("cutouts/dial-face-clean.png", 250, 318, 580, 586, 0.16, static, motion="zoom"))
-        parts.append(rise(text(540, 678, str(totals["valid_top_level_sessions"]), 190, p["ink"], 700, "middle", SANS, -9), 0.42, 0.86, static, 0, 42))
+        parts.append(letter_stagger(str(totals["valid_top_level_sessions"]), 540, 678, 190, p["ink"], 700, "middle", SANS, -9, 0.5, 0.09, 0.42, static))
         parts.append(fade(text(540, 976, "次协作 / SESSIONS", 24, p["muted"], 600, "middle", MONO, 1.2), 0.68, 0.5, static))
         parts.append(rise(text(540, 1114, f"{totals['valid_top_level_sessions']} 次协作，", 84, p["ink"], 700, "middle", SANS, -3), 0.82, 0.78, static, 0, 36))
         parts.append(rise(text(226, 1220, "把一年做成", 84, p["ink"], 700, "start", SANS, -3), 0.94, 0.78, static, 0, 36))
@@ -2458,6 +2664,1287 @@ def draw_dial_screen(screen: int, data: dict, static: bool) -> str:
     return "".join(parts)
 
 
+MONTH_ABBR = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+
+
+def compact_tokens(value: int) -> str:
+    if value >= 1_000_000_000:
+        return f"{value / 1_000_000_000:.2f}B"
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.1f}M"
+    if value >= 1_000:
+        return f"{value / 1_000:.1f}K"
+    return str(value)
+
+
+def activity_calendar(data: dict) -> dict:
+    """Build a full-year day grid from the optional snapshot.daily data."""
+    raw_year = str(data.get("year") or (data.get("range") or {}).get("year") or "").strip()
+    if not raw_year[:4].isdigit():
+        years = sorted(
+            {
+                str(item.get("date") or "")[:4]
+                for item in data.get("daily") or []
+                if str(item.get("date") or "")[:4].isdigit()
+            }
+        )
+        raw_year = years[-1] if years else str(date.today().year)
+    year = int(raw_year[:4])
+    first_day = date(year, 1, 1)
+    last_day = date(year, 12, 31)
+    total_days = (last_day - first_day).days + 1
+
+    active = {}
+    for item in data.get("daily") or []:
+        day_text = str(item.get("date") or "")
+        if not day_text.startswith(f"{year}-"):
+            continue
+        try:
+            day = date.fromisoformat(day_text)
+        except ValueError:
+            continue
+        sessions = max(0, int(item.get("sessions") or 0))
+        if sessions <= 0:
+            continue
+        tokens = item.get("tokens")
+        active[day] = {
+            "sessions": sessions,
+            "tokens": None if tokens is None else max(0, int(tokens)),
+        }
+
+    token_mode = bool(active) and all(entry["tokens"] is not None for entry in active.values())
+    levels = {}
+    total_tokens = 0
+    if token_mode:
+        total_tokens = sum(int(entry["tokens"]) for entry in active.values())
+        distinct = sorted({int(entry["tokens"]) for entry in active.values()})
+        if len(distinct) == 1:
+            levels = {day: 2 for day in active}
+        else:
+            rank = {value: index for index, value in enumerate(distinct)}
+            span = len(distinct) - 1
+            for day, entry in active.items():
+                levels[day] = 1 + round(rank[int(entry["tokens"])] * 3 / span)
+    else:
+        levels = {day: 2 for day in active}
+
+    longest = current = 0
+    cursor = first_day
+    while cursor <= last_day:
+        if cursor in active:
+            current += 1
+            longest = max(longest, current)
+        else:
+            current = 0
+        cursor += timedelta(days=1)
+
+    peak_day = None
+    if active:
+        peak_day = max(sorted(active), key=lambda day: (active[day]["sessions"], active[day]["tokens"] or 0))
+
+    week_start = first_day - timedelta(days=(first_day.weekday() + 1) % 7)
+    week_count = ((last_day - week_start).days // 7) + 1
+    weeks = []
+    for week_index in range(week_count):
+        column = []
+        for row in range(7):
+            day = week_start + timedelta(days=week_index * 7 + row)
+            if first_day <= day <= last_day:
+                column.append((row, levels.get(day, 0)))
+        weeks.append(column)
+
+    month_marks = []
+    for month in range(1, 13):
+        first_of_month = date(year, month, 1)
+        month_marks.append(((first_of_month - week_start).days // 7, month))
+
+    return {
+        "year": year,
+        "total_days": total_days,
+        "active": active,
+        "active_days": len(active),
+        "token_mode": token_mode,
+        "total_tokens": total_tokens,
+        "levels": levels,
+        "longest_streak": longest,
+        "peak_day": peak_day,
+        "peak_sessions": active[peak_day]["sessions"] if peak_day else 0,
+        "peak_tokens": active[peak_day]["tokens"] if peak_day else None,
+        "weeks": weeks,
+        "month_marks": month_marks,
+    }
+
+
+def heat_calendar(
+    cal: dict,
+    left: float,
+    top: float,
+    right: float,
+    *,
+    empty: str,
+    colors: list[str],
+    static: bool,
+    begin: float,
+    label_color: str,
+    cell: float = 12.8,
+    radius: float = 2.6,
+    label_size: float = 15,
+) -> str:
+    weeks = cal["weeks"]
+    pitch = (right - left - cell) / max(1, len(weeks) - 1)
+    parts = []
+    for week_index, month in cal["month_marks"]:
+        parts.append(
+            text(left + week_index * pitch, top - 22, MONTH_ABBR[month - 1], label_size, label_color, 700, "start", MONO, 1.0)
+        )
+    for row, label in ((1, "MON"), (3, "WED"), (5, "FRI")):
+        parts.append(
+            text(left - 16, top + row * pitch + cell * 0.84, label, 12.5, label_color, 600, "end", MONO, 0.6)
+        )
+
+    if not radius:
+        chunk_size = max(1, math.ceil(len(weeks) / 4))
+        for chunk_index in range(0, len(weeks), chunk_size):
+            layers = {}
+            for week_index in range(chunk_index, min(len(weeks), chunk_index + chunk_size)):
+                for row, level in weeks[week_index]:
+                    fill = colors[level - 1] if level else empty
+                    x = left + week_index * pitch
+                    y = top + row * pitch
+                    layers.setdefault(fill, []).append(f"M{fmt(x)} {fmt(y)}h{fmt(cell)}v{fmt(cell)}h-{fmt(cell)}z")
+            body = "".join(f'<path d="{" ".join(segments)}" fill="{fill}"/>' for fill, segments in layers.items())
+            if not static:
+                body = fade(body, begin + 0.64 + (chunk_index // chunk_size) * 0.12, 0.46, static)
+            parts.append(body)
+        return "".join(parts)
+
+    rx = f' rx="{fmt(radius)}"' if radius else ""
+    for week_index, column in enumerate(weeks):
+        rects = []
+        for row, level in column:
+            fill = colors[level - 1] if level else empty
+            rects.append(
+                f'<rect x="{fmt(left + week_index * pitch)}" y="{fmt(top + row * pitch)}" '
+                f'width="{fmt(cell)}" height="{fmt(cell)}"{rx} fill="{fill}"/>'
+            )
+        body = "".join(rects)
+        if body and not static:
+            body = fade(body, begin + 0.64 + week_index * 0.012, 0.42, static)
+        parts.append(body)
+    return "".join(parts)
+
+
+def heat_legend(
+    x: float,
+    y: float,
+    cal: dict,
+    *,
+    colors: list[str],
+    empty: str,
+    ink: str,
+    static: bool,
+    begin: float,
+    size: float = 16,
+) -> str:
+    parts = []
+    if cal["token_mode"]:
+        parts.append(text(x, y, "少", size, ink, 600, "start", SANS))
+        start = x + 30
+        for index, color in enumerate(colors):
+            parts.append(f'<rect x="{fmt(start + index * 24)}" y="{fmt(y - 15)}" width="18" height="18" rx="3" fill="{color}"/>')
+        parts.append(text(start + 4 * 24 + 6, y, "多", size, ink, 600, "start", SANS))
+    else:
+        cursor = x
+        parts.append(text(cursor, y, "无记录", size, ink, 600, "start", SANS))
+        cursor += _estimated_text_width("无记录", size) + 10
+        parts.append(f'<rect x="{fmt(cursor)}" y="{fmt(y - 15)}" width="18" height="18" rx="3" fill="{empty}"/>')
+        cursor += 24
+        parts.append(f'<rect x="{fmt(cursor)}" y="{fmt(y - 15)}" width="18" height="18" rx="3" fill="{colors[1]}"/>')
+        cursor += 28
+        parts.append(text(cursor, y, "有记录", size, ink, 600, "start", SANS))
+    return fade("".join(parts), begin + 1.08, 0.5, static)
+
+
+def activity_stats(
+    cal: dict,
+    *,
+    static: bool,
+    begin: float,
+    ink: str,
+    ink2: str,
+    accent: str,
+    rule: str,
+    font=SANS,
+    value_size: float = 78,
+    rule_width: float = 2,
+    rule_opacity: float = 1.0,
+) -> str:
+    if cal["token_mode"]:
+        third = (compact_tokens(cal["total_tokens"]), "Token", "全年 Token 消耗")
+    else:
+        ratio = round(cal["active_days"] * 100 / max(1, cal["total_days"]))
+        third = (f"{ratio}%", "", "全年活跃占比")
+    metrics = [
+        (str(cal["active_days"]), "天", "有记录的日子"),
+        (str(cal["longest_streak"]), "天", "最长连续活跃"),
+        third,
+    ]
+    xs = (64, 396, 728)
+    parts = [line(64, 404, 1016, 404, begin + 0.26, static, rule, rule_width, opacity=rule_opacity)]
+    for index in (0, 1):
+        x = xs[index] + 300
+        parts.append(line(x, 430, x, 578, begin + 0.3 + index * 0.05, static, rule, 1.5, opacity=0.55 * rule_opacity))
+    for index, (value, unit, label) in enumerate(metrics):
+        x = xs[index]
+        size = value_size if len(value) <= 3 else round(value_size * 0.72)
+        parts.append(
+            rise(
+                text(x, 522, value, size, ink, 700, "start", font, -2 if size >= 60 else 0),
+                begin + 0.42 + index * 0.07,
+                0.6,
+                static,
+                0,
+                26,
+            )
+        )
+        if unit:
+            unit_x = x + _estimated_text_width(value, size) + 10
+            parts.append(fade(text(unit_x, 516, unit, 22, accent, 700, "start", MONO), begin + 0.5 + index * 0.07, 0.46, static))
+        parts.append(fade(text(x, 572, label, 21, ink2, 500), begin + 0.54 + index * 0.07, 0.5, static))
+    return "".join(parts)
+
+
+def activity_card(
+    cal: dict,
+    frame: str,
+    *,
+    empty: str,
+    colors: list[str],
+    label_color: str,
+    ink: str,
+    ink2: str,
+    muted: str,
+    accent: str,
+    rule: str,
+    static: bool,
+    begin: float,
+    font=SANS,
+    radius: float = 2.6,
+) -> str:
+    parts = [
+        frame,
+        heat_calendar(cal, 142, 728, 982, empty=empty, colors=colors, static=static, begin=begin, label_color=label_color, radius=radius),
+        line(104, 892, 976, 892, begin + 0.9, static, rule, 1.5, opacity=0.8),
+        line(608, 922, 608, 1082, begin + 0.94, static, rule, 1.5, opacity=0.55),
+        fade(text(104, 940, "HOW TO READ / 读图", 15, accent, 700, "start", font, 1.4), begin + 0.94, 0.46, static),
+        fade(text(640, 940, "PEAK DAY / 最亮的一天", 15, accent, 700, "start", font, 1.4), begin + 0.98, 0.46, static),
+    ]
+    if cal["token_mode"]:
+        line_one = "颜色越深，当天 Token 消耗越高。"
+        line_two = "没有记录的日子，保持底色。"
+    else:
+        line_one = "有记录就点亮，没有就保持底色。"
+        line_two = "未取得逐日 Token，只显示有无记录。"
+    parts.append(fade(text(104, 984, line_one, 22, ink, 500, "start", font), begin + 1.0, 0.5, static))
+    parts.append(fade(text(104, 1020, line_two, 22, ink2, 400, "start", font), begin + 1.05, 0.5, static))
+
+    if cal["peak_day"]:
+        peak_date = f"{cal['peak_day'].month} 月 {cal['peak_day'].day} 日"
+        peak_detail = f"{cal['peak_sessions']} 次记录"
+        if cal["token_mode"]:
+            peak_detail += f" · {compact_tokens(cal['peak_tokens'] or 0)} tokens"
+        parts.append(fade(text(640, 1002, peak_date, 40, ink, 700, "start", font, -1), begin + 1.02, 0.52, static))
+        parts.append(fade(text(642, 1046, peak_detail, 18, muted, 500), begin + 1.08, 0.5, static))
+    else:
+        parts.append(fade(text(640, 1002, "暂无逐日记录", 32, ink2, 600, "start", font), begin + 1.02, 0.52, static))
+        parts.append(fade(text(642, 1046, "在 snapshot.daily 中补充每日数据", 17, muted, 500), begin + 1.08, 0.5, static))
+
+    parts.append(heat_legend(104, 1170, cal, colors=colors, empty=empty, ink=ink2, static=static, begin=begin))
+    return "".join(parts)
+
+
+def draw_activity_page(theme: str, data: dict, static: bool) -> str:
+    p = palette(theme, 7)
+    base = 7 * SCREEN_SECONDS
+    cal = activity_calendar(data)
+    year = cal["year"]
+
+    if theme == "xdr-noir":
+        parts = [
+            f'<rect width="1080" height="1920" fill="#000000"/>',
+            fade(section_tab("DAILY TRACE / 逐日活跃", 64, 86, p["muted"], MONO, 20), base + 0.06, 0.5, static),
+            fade(section_tab(str(year), 1016, 86, p["muted"], MONO, 20, "end"), base + 0.1, 0.5, static),
+            fade(text(64, 158, "PRESENCE / 在场证明", 21, p["accent"], 700, "start", MONO, 1.4), base + 0.12, 0.5, static),
+            rise(text(62, 288, "每一天，都有亮度。", 88, p["ink"], 700, "start", SANS, -4), base + 0.18, 0.78, static, 0, 38),
+            fade(
+                text(66, 346, f"把 {year} 年的 {cal['total_days']} 天铺开。亮起的格子，是留下记录的一天。", 27, p["muted"], 400),
+                base + 0.36,
+                0.52,
+                static,
+            ),
+        ]
+        parts.append(
+            activity_stats(
+                cal, static=static, begin=base + 0.3, ink=p["ink"], ink2=p["ink2"], accent=p["accent"], rule=p["line"], font=SANS
+            )
+        )
+        frame = rise(
+            f'<rect x="64" y="632" width="952" height="584" rx="42" fill="{p["panel"]}" stroke="{p["line"]}" stroke-width="2"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#19191C",
+                colors=["#0E3A5C", "#155A9E", "#1F7FD4", "#2997FF"],
+                label_color=p["muted"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+            )
+        )
+        parts.append(fade(text(540, 1322, "一年很长，但每一天都能被看见。", 30, p["ink2"], 500, "middle"), base + 1.12, 0.54, static))
+        parts.append(cutout_image("cutouts/xdr-ribbon.png", 250, 1408, 580, 289, base + 1.2, static, motion="zoom", opacity=0.5))
+        parts.append(cutout_image("cutouts/xdr-lens.png", 690, 1420, 108, 120, base + 1.28, static, motion="pop", opacity=0.9))
+        parts.append(fade(text(540, 1804, "DAILY TRACE / ONE YEAR IN LIGHT", 18, p["muted"], 600, "middle", MONO, 1.3), base + 1.44, 0.5, static))
+        return "".join(parts)
+
+    if theme == "orvane-swiss":
+        parts = [
+            orvane_background(p, 7),
+            orvane_heading(p, "08", "把一年，摊成日历。", "每一天都是一格；记录过，就留下印子。", base, static),
+        ]
+        parts.append(
+            activity_stats(
+                cal,
+                static=static,
+                begin=base + 0.3,
+                ink=p["ink"],
+                ink2=p["ink2"],
+                accent=p["accent"],
+                rule=p["ink"],
+                font=SANS,
+                rule_width=2,
+            )
+        )
+        frame = rise(
+            f'<rect x="64" y="632" width="952" height="584" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="2"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#E0DACE",
+                colors=["#F0C7BC", "#E3917B", "#DB4A32", "#8E2C1C"],
+                label_color=p["ink2"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(64, 1290, "PLATE 08 / DAILY IMPRESSION", 20, p["muted"], 700, "start", MONO, 1.3), base + 1.1, 0.48, static))
+        parts.append(fade(text(64, 1352, "每一天都是一次印刷；有记录，就留下印子。", 31, p["ink2"], 600), base + 1.16, 0.52, static))
+        parts.append(cutout_image("cutouts/orvane-ink-strip.png", 64, 1470, 520, 185, base + 1.24, static, rotate=-2, motion="zoom"))
+        parts.append(cutout_image("cutouts/orvane-sage-disc.png", 884, 1490, 112, 116, base + 1.34, static, motion="pop"))
+        parts.append(
+            fade(
+                text(64, 1802, f"FIG. 08 — {cal['total_days']} squares, one impression for every working day.", 20, p["muted"], 600, "start", MONO),
+                base + 1.4,
+                0.52,
+                static,
+            )
+        )
+        return "".join(parts)
+
+    if theme == "quad-montage":
+        cream, ink, sub, orange = p["panel2"], p["ink"], p["ink2"], p["accent"]
+        stamp = quad_rotated(
+            f'<rect x="812" y="170" width="190" height="58" fill="{orange}"/>'
+            + text(907, 208, f"{cal['total_days']} DAYS", 24, ink, 700, "middle", MONO, 1.1),
+            6,
+            907,
+            199,
+        )
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            halftone_dots(902, 96, 4, 7, 14, 2.0, orange, 0.24),
+            fade(text(64, 152, "DAILY CUT / 逐日剪辑", 20, orange, 700, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            rise(text(56, 288, "把日子，排成格。", 94, ink, 700, "start", SANS, -5), base + 0.14, 0.78, static, 0, 38),
+            fade(text(64, 348, "一年不是一条直线，是一整面被点亮的日历。", 27, sub, 500), base + 0.32, 0.52, static),
+            rise(stamp, base + 0.3, 0.66, static, 0, 22),
+        ]
+        parts.append(
+            activity_stats(
+                cal,
+                static=static,
+                begin=base + 0.3,
+                ink=ink,
+                ink2=sub,
+                accent=orange,
+                rule=ink,
+                font=SANS,
+                rule_width=3,
+                rule_opacity=0.9,
+            )
+        )
+        frame = rise(
+            f'<rect x="78" y="646" width="952" height="584" rx="24" fill="{orange}"/>',
+            base + 0.56,
+            0.74,
+            static,
+            0,
+            34,
+        ) + rise(
+            f'<rect x="64" y="632" width="952" height="584" rx="24" fill="{cream}" stroke="{ink}" stroke-width="4"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#E5D8C2",
+                colors=["#F9C9A8", "#F59B62", "#F35A2B", "#A83212"],
+                label_color=sub,
+                ink=ink,
+                ink2=sub,
+                muted=p["muted"],
+                accent=orange,
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(64, 1322, "格子里是日子，格子外是作品。", 33, ink, 700), base + 1.12, 0.52, static))
+        parts.append(fade(text(64, 1478, "未点亮的日子，", 30, sub, 600), base + 1.2, 0.52, static))
+        parts.append(fade(text(64, 1524, "也属于这一年。", 30, sub, 600), base + 1.26, 0.52, static))
+        parts.append(cutout_image("cutouts/quad-check.png", 838, 1390, 176, 193, base + 1.24, static, rotate=7, settle=True))
+        parts.append(fade(text(1016, 1806, "CUT / DAY BY DAY", 17, sub, 700, "end", MONO, 1.2), base + 1.36, 0.46, static))
+        return "".join(parts)
+
+    if theme == "parasol-passing":
+        parts = [
+            parasol_background(p, 7, base, static),
+            parasol_header(p, "逐日 / DAILY TRACE", "把街上的日子铺开，看看哪些天留下了脚印。", base, static),
+            rise(
+                f'<rect x="64" y="386" width="952" height="202" rx="18" fill="{p["panel2"]}" opacity="0.94"/>',
+                base + 0.24,
+                0.7,
+                static,
+                0,
+                28,
+            ),
+        ]
+        parts.append(
+            activity_stats(
+                cal, static=static, begin=base + 0.3, ink=p["ink"], ink2=p["ink2"], accent=p["accent"], rule=p["line"], font=SERIF
+            )
+        )
+        frame = rise(
+            f'<rect x="64" y="632" width="952" height="584" rx="20" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#EADCC2",
+                colors=["#F7D2B0", "#F0AC7B", "#D36D43", "#8F4A33"],
+                label_color=p["ink2"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SERIF,
+                radius=3.2,
+            )
+        )
+        parts.append(fade(text(540, 1320, "日子一格一格走过，作品一点一点长出来。", 31, p["ink"], 500, "middle", SERIF), base + 1.12, 0.54, static))
+        parts.append(fade(text(540, 1810, "2026  →  2027  /  KEEP WALKING", 25, p["ink"], 700, "middle", MONO, 1.2), base + 1.4, 0.5, static))
+        return "".join(parts)
+
+    if theme == "kern-type":
+        parts = [
+            kern_background(p, 7, base, static),
+            fade(text(72, 132, "DAILY TRACE / 逐日活跃", 22, p["accent2"], 700, "start", MONO, 1.4), base + 0.08, 0.48, static),
+            rise(kern_text(50, 300, "EVERY DAY.", 146, p["ink"], 800, 0.72, "start", -6), base + 0.14, 0.76, static, 0, 36),
+            fade(text(58, 356, f"记录过的每一天，都亮一次。{year} / {cal['total_days']} DAYS", 26, p["ink2"], 500), base + 0.34, 0.52, static),
+        ]
+        parts.append(
+            activity_stats(
+                cal,
+                static=static,
+                begin=base + 0.3,
+                ink=p["ink"],
+                ink2=p["ink2"],
+                accent=p["accent2"],
+                rule=p["line"],
+                font=SANS,
+                value_size=78,
+            )
+        )
+        frame = rise(
+            f'<rect x="64" y="632" width="952" height="584" fill="{p["panel"]}"/>'
+            f'<rect x="64" y="632" width="952" height="12" fill="{p["accent2"]}"/>'
+            f'<rect x="1004" y="644" width="12" height="572" fill="{p["accent"]}"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#202024",
+                colors=["#3C4A00", "#6C8500", "#A8C800", "#D8FF00"],
+                label_color=p["muted"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent2"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(64, 1378, "每一天，都是排版里的一格。", 38, "#F7F7EF", 700), base + 1.1, 0.52, static))
+        parts.append(cutout_image("cutouts/kern-ribbon.png", 656, 1346, 344, 176, base + 1.26, static, rotate=4, settle=True))
+        parts.append(fade(kern_text(56, 1712, "DAY BY DAY.", 112, p["accent2"], 800, 0.72), base + 1.2, 0.56, static))
+        parts.append(fade(text(64, 1800, f"{cal['total_days']} SQUARES / ONE YEAR / PL. 08", 20, "#F7F7EF", 700, "start", MONO, 1.2), base + 1.36, 0.48, static))
+        return "".join(parts)
+
+    if theme == "shutter-spread":
+        cream = p["on_accent"]
+        parts = [
+            shutter_background(p, 7, base, static),
+            fade(text(64, 146, "CHAPTER 08 / 09", 20, cream, 700, "start", MONO, 1.4), base + 0.14, 0.48, static),
+            fade(text(66, 198, "每一天，都有页码。", 27, "#FFE0D6", 500), base + 0.3, 0.5, static),
+            rise(text(62, 294, "一年，摊开成格。", 86, cream, 700, "start", SANS, -4), base + 0.2, 0.78, static, 0, 38),
+            fade(text(64, 350, "每一格是一天；翻过、写过，就留下颜色。", 26, "#FFE0D6", 500), base + 0.38, 0.52, static),
+        ]
+        parts.append(
+            activity_stats(
+                cal,
+                static=static,
+                begin=base + 0.3,
+                ink=cream,
+                ink2="#FFE0D6",
+                accent=cream,
+                rule="#F7B9A8",
+                font=SANS,
+            )
+        )
+        frame = rise(
+            f'<rect x="76" y="646" width="952" height="584" fill="{p["ink"]}" opacity="0.55"/>',
+            base + 0.56,
+            0.74,
+            static,
+            0,
+            34,
+        ) + rise(
+            f'<rect x="64" y="632" width="952" height="584" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="3"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#E8E1D5",
+                colors=["#F6CEC1", "#F19983", "#F04D36", "#8D2012"],
+                label_color=p["ink2"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(64, 1322, "日子被一页页翻过，也在格子里留下刻度。", 32, cream, 700), base + 1.12, 0.52, static))
+        parts.append(cutout_image("cutouts/shutter-strip.png", 64, 1430, 448, 175, base + 1.2, static, rotate=-3, settle=True))
+        parts.append(cutout_image("cutouts/shutter-curl.png", 856, 1404, 152, 176, base + 1.26, static, rotate=10, settle=True))
+        parts.append(fade(text(64, 1806, "DAILY SPREAD / EVERY DAY HAS A PAGE", 18, "#FFE0D6", 700, "start", MONO, 1.2), base + 1.36, 0.46, static))
+        return "".join(parts)
+
+    if theme == "riso-print":
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            halftone_dots(760, 70, 4, 12, 14, 2.0, p["accent"], 0.18),
+            combined_lines([(64, 122, 1016, 122), (64, 1794, 1016, 1794)], p["line"], 2, 0.86),
+            fade(text(64, 84, "TWO-COLOUR PRESS / CODEX 2026", 19, p["ink"], 700, "start", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(1016, 84, "EDITION 08/09", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(64, 156, "DAILY PRESS / 逐日印张", 20, p["accent2"], 800, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            rise(riso_text(54, 300, "DAY BY DAY.", 116, p["ink"], p["accent"], p["accent2"], 800, "start", -5, 0.8), base + 0.14, 0.74, static, 0, 36),
+            fade(text(64, 356, "把整年摊平，看记录落在哪些格子里。", 27, p["ink2"], 500), base + 0.34, 0.52, static),
+        ]
+        parts.append(
+            activity_stats(
+                cal,
+                static=static,
+                begin=base + 0.3,
+                ink=p["ink"],
+                ink2=p["ink2"],
+                accent=p["accent"],
+                rule=p["ink"],
+                font=SANS,
+                rule_width=3,
+            )
+        )
+        frame = rise(
+            f'<rect x="50" y="644" width="952" height="584" fill="{p["accent2"]}" opacity="0.92"/>',
+            base + 0.56,
+            0.74,
+            static,
+            0,
+            34,
+        ) + rise(
+            f'<rect x="78" y="620" width="952" height="584" fill="{p["accent"]}" opacity="0.8"/>',
+            base + 0.58,
+            0.74,
+            static,
+            0,
+            34,
+        ) + rise(
+            f'<rect x="64" y="632" width="952" height="584" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="3"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#E7DDCB",
+                colors=["#F9CFE3", "#F58FC1", "#FF3FA4", "#B31667"],
+                label_color=p["ink2"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(64, 1318, "每一天，都是一次套印。", 36, p["ink"], 800), base + 1.12, 0.52, static))
+        parts.append(fade(text(64, 1496, "TWO INKS / ONE YEAR", 22, p["accent2"], 800, "start", MONO, 1.2), base + 1.2, 0.48, static))
+        parts.append(fade(text(64, 1548, "记录叠在纸上，像两种油墨叠印。", 28, p["ink2"], 500), base + 1.26, 0.5, static))
+        parts.append(fade(text(64, 1838, f"ONE YEAR / {cal['total_days']} IMPRESSIONS / ONE PRINT RUN", 19, p["muted"], 700, "start", MONO, 1.1), base + 1.36, 0.46, static))
+        return "".join(parts)
+
+    if theme == "dial-index":
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            dial_header(p, 7, "日子，也有刻度。", "把一年的每一天排上表盘，亮起的是在场证明。", base, static),
+            cutout_image("cutouts/dial-index.png", 64, 130, 110, 31, base + 0.12, static, motion="fade", opacity=0.9),
+        ]
+        parts.append(
+            activity_stats(
+                cal, static=static, begin=base + 0.3, ink=p["ink"], ink2=p["ink2"], accent=p["accent"], rule=p["line"], font=SANS
+            )
+        )
+        frame = rise(
+            f'<rect x="64" y="632" width="952" height="584" rx="28" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>',
+            base + 0.62,
+            0.78,
+            static,
+            0,
+            36,
+        )
+        parts.append(
+            activity_card(
+                cal,
+                frame,
+                empty="#E7E1D7",
+                colors=["#F4C9C1", "#EC9787", "#E34732", "#8E2517"],
+                label_color=p["muted"],
+                ink=p["ink"],
+                ink2=p["ink2"],
+                muted=p["muted"],
+                accent=p["accent"],
+                rule=p["line"],
+                static=static,
+                begin=base,
+                font=SANS,
+                radius=0,
+            )
+        )
+        parts.append(fade(text(540, 1316, "日子一格一格落下，像指针走过表盘。", 31, p["ink2"], 500, "middle"), base + 1.12, 0.54, static))
+        parts.append(fade(text(540, 1800, f"{cal['total_days']} DAYS / ONE CONTINUING INDEX", 19, p["muted"], 700, "middle", MONO, 1.2), base + 1.36, 0.46, static))
+        return "".join(parts)
+
+    raise ValueError(f"Unknown theme for activity page: {theme}")
+
+
+def shutter_red_frame(p: dict, base: float, static: bool, left_label: str, right_label: str) -> str:
+    parts = [f'<rect width="1080" height="1920" fill="{p["accent"]}"/>']
+    slats = []
+    for index in range(12):
+        x = index * 98 + 10
+        slats.append(f'<rect x="{x}" y="0" width="5" height="1920" fill="#000000" opacity="0.13"/>')
+    if not static:
+        slats = (
+            '<g><animateTransform attributeName="transform" type="translate" values="-12 0;12 0;-12 0" '
+            f'begin="{fmt(base + 0.3)}s" dur="8s" repeatCount="indefinite"/>' + "".join(slats) + "</g>"
+        )
+    parts.append("".join(slats))
+    parts.append(
+        fade(text(58, 52, left_label, 18, p["on_accent"], 700, "start", MONO, 1.3), base + 0.04, 0.42, static)
+        + fade(text(1022, 52, right_label, 18, p["on_accent"], 700, "end", MONO, 1.3), base + 0.04, 0.42, static)
+        + f'<path d="M 0 80 H 1080" stroke="{p["on_accent"]}" stroke-width="2" opacity="0.34"/>'
+    )
+    return "".join(parts)
+
+
+def draw_profile_page(theme: str, data: dict, static: bool, base: float) -> str:
+    profile = profile_content(data)
+    if not profile:
+        return ""
+    p = palette(theme, 0)
+    name = profile["name"]
+    role = profile["role"]
+    bio = profile["bio"]
+    tags = profile["tags"]
+    year = profile["year"]
+    agent = profile["agent"]
+
+    if theme == "xdr-noir":
+        name_text, name_size = fit_text(name, 136, 900, 62)
+        role_text, role_size = fit_text(role, 44, 900, 24)
+        bio_lines = excerpt_lines(bio, 62, 2)
+        parts = [
+            f'<rect width="1080" height="1920" fill="#000000"/>',
+            fade(section_tab("PROFILE / 关于我", 64, 86, p["muted"]), base + 0.06, 0.5, static),
+            fade(section_tab(year, 1016, 86, p["muted"], MONO, 20, "end"), base + 0.1, 0.5, static),
+            fade(text(540, 252, "HELLO, I'M", 22, p["accent"], 700, "middle", MONO, 1.8), base + 0.14, 0.5, static),
+            letter_stagger(name_text, 540, 462, name_size, p["ink"], 700, "middle", SANS, -4 if name_size >= 90 else -2, base + 0.22, 0.05, 0.4, static),
+            fade(text(540, 560, role_text, role_size, p["ink2"], 600, "middle", SANS, -1), base + 0.62, 0.55, static),
+            line(360, 612, 720, 612, base + 0.7, static, p["accent"], 2, opacity=0.8),
+        ]
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(540, 688 + index * 46, line_text, 29, p["muted"], 400, "middle"), base + 0.8 + index * 0.08, 0.5, static))
+        if tags:
+            parts.append(focus_chips(80, 820, tags, fill="#141417", stroke="#2A2A2D", color=p["ink2"], max_width=920, center=True, begin=base + 1.0, static=static))
+        parts.append(rise(f'<rect x="64" y="952" width="952" height="568" rx="48" fill="{p["panel"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.96, 0.78, static, 0, 36))
+        spec = (
+            text(108, 1012, "SPEC / PROFILE", 18, p["accent"], 700, "start", MONO, 1.3)
+            + text(972, 1012, year, 18, p["muted"], 700, "end", MONO, 1.3)
+            + text(540, 1278, year, 232, p["ink"], 700, "middle", SANS, -8)
+            + text(540, 1338, "YEAR IN REVIEW", 18, p["muted"], 700, "middle", MONO, 1.6)
+            + line(108, 1380, 972, 1380, base + 1.28, static, p["line"], 2)
+        )
+        for x, label, value in ((108, "NAME", name_text), (410, "ROLE", role_text), (712, "AGENT", agent)):
+            spec += text(x, 1432, label, 15, p["muted"], 700, "start", MONO, 1.4)
+            spec += text(x, 1474, truncate_units(value, 22), 23, p["ink"], 600)
+        for x in (388, 690):
+            spec += line(x, 1410, x, 1492, base + 1.36, static, p["line"], 1.5)
+        parts.append(fade(spec, base + 1.12, 0.55, static))
+        parts.append(fade(text(540, 1796, "向下，进入这一年。", 24, p["muted"], 500, "middle"), base + 1.48, 0.52, static))
+        return "".join(parts)
+
+    if theme == "orvane-swiss":
+        name_text, name_size = fit_text(name, 110, 900, 52)
+        role_text, role_size = fit_text(role, 30, 900, 18)
+        bio_lines = excerpt_lines(bio, 32, 3)
+        monogram = name_text[0].upper() if name_text and ord(name_text[0]) < 128 else (name_text[:1] or "·")
+        parts = [
+            orvane_background(p, 0),
+            fade(text(64, 96, "FIG. 00  /  PROFILE", 22, p["ink"], 700, "start", MONO, 1.5), base + 0.08, 0.5, static),
+            line(64, 126, 1016, 126, base + 0.12, static, p["ink"], 2),
+            fade(text(64, 198, "你好，我是", 36, p["muted"], 500), base + 0.18, 0.5, static),
+            letter_stagger(name_text, 60, 338, name_size, p["ink"], 700, "start", SANS, -2, base + 0.26, 0.05, 0.4, static),
+            fade(text(66, 410, role_text, role_size, p["ink2"], 500), base + 0.66, 0.5, static),
+            line(64, 474, 1016, 474, base + 0.72, static, p["accent"], 6),
+        ]
+        parts.append(rise(f'<rect x="680" y="548" width="336" height="560" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="2"/>', base + 0.8, 0.74, static, 0, 30))
+        parts.append(fade(text(64, 550, "PLATE NOTE / 关于我", 20, p["accent"], 700, "start", MONO, 1.5), base + 0.86, 0.5, static))
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(64, 618 + index * 46, line_text, 29, p["ink"], 500), base + 0.92 + index * 0.06, 0.5, static))
+        if tags:
+            parts.append(focus_chips(64, 820, tags, fill=p["panel2"], stroke=p["ink"], color=p["ink"], radius=0, max_width=560, begin=base + 1.08, static=static))
+        plate = (
+            text(708, 592, "WHO / 00", 16, p["muted"], 700, "start", MONO, 1.4)
+            + text(848, 862, monogram, 226, p["accent"], 700, "middle", SANS, -6)
+            + text(708, 1078, f"{year} / {agent}".upper(), 16, p["ink2"], 700, "start", MONO, 1.1)
+        )
+        parts.append(fade(plate, base + 1.02, 0.55, static))
+        parts.append(fade(text(64, 1300, "PLATE 00 / THE PERSON BEHIND THE YEAR", 20, p["muted"], 700, "start", MONO, 1.3), base + 1.14, 0.5, static))
+        parts.append(fade(text(64, 1378, "先认识人，再翻开这一年。", 46, p["ink"], 700), base + 1.2, 0.55, static))
+        parts.append(fade(text(64, 1468, f"YEAR {year}  /  AGENT {agent}".upper(), 22, p["ink2"], 600, "start", MONO, 1.2), base + 1.28, 0.5, static))
+        parts.append(fade(text(64, 1802, "FIG. 00 — Hello, and welcome to the year.", 20, p["muted"], 600, "start", MONO), base + 1.44, 0.5, static))
+        return "".join(parts)
+
+    if theme == "quad-montage":
+        cream, ink, sub, orange, dark = p["panel2"], p["ink"], p["ink2"], p["accent"], p["accent2"]
+        name_text, name_size = fit_text(name, 132, 620, 56)
+        role_text, role_size = fit_text(role, 33, 880, 18)
+        bio_lines = excerpt_lines(bio, 46, 2)
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            f'<rect x="720" y="0" width="360" height="300" fill="{orange}"/>',
+            halftone_dots(910, 70, 3, 6, 14, 2.0, ink, 0.2),
+            quad_rotated(
+                f'<rect x="770" y="122" width="230" height="120" rx="18" fill="{cream}" stroke="{ink}" stroke-width="3"/>'
+                + text(885, 170, "PROFILE", 17, orange, 700, "middle", MONO, 1.4)
+                + text(885, 216, year, 36, ink, 700, "middle", SANS, -1),
+                4,
+                885,
+                182,
+            ),
+            fade(text(64, 96, "WHO'S IN THE CUT / 关于我", 20, ink, 700, "start", MONO, 1.3), base + 0.08, 0.5, static),
+            rise(text(52, 300, "HELLO,", 118, ink, 700, "start", SANS, -5), base + 0.14, 0.66, static, 0, 30),
+            letter_stagger(name_text, 56, 454, name_size, ink, 700, "start", SANS, -3, base + 0.26, 0.05, 0.4, static),
+            fade(text(64, 520, role_text, role_size, orange, 600), base + 0.66, 0.5, static),
+        ]
+        card = quad_rotated(
+            f'<rect x="64" y="596" width="900" height="248" rx="24" fill="{dark}"/>'
+            + text(98, 654, "INTRO / 关于我", 19, orange, 700, "start", MONO, 1.3)
+            + multi_text(98, 712, bio_lines, 30, cream, 500, 1.45),
+            -1.2,
+            514,
+            720,
+        )
+        parts.append(rise(card, base + 0.8, 0.7, static, 0, 30))
+        if tags:
+            parts.append(focus_chips(64, 900, tags, fill=cream, stroke=ink, color=ink, radius=6, max_width=952, begin=base + 0.98, static=static))
+        parts.append(rise(f'<rect x="0" y="1280" width="1080" height="360" fill="{dark}"/>', base + 1.04, 0.76, static, 0, 30))
+        parts.append(fade(text(64, 1428, "把想法剪进现实。", 64, cream, 700, "start", SANS, -2), base + 1.14, 0.54, static))
+        parts.append(fade(text(64, 1494, f"PROFILE 00 / ROLL {year}".upper(), 18, orange, 700, "start", MONO, 1.3), base + 1.22, 0.48, static))
+        parts.append(fade(text(1016, 1494, "NEXT →", 18, orange, 700, "end", MONO, 1.3), base + 1.26, 0.48, static))
+        parts.append(fade(text(64, 1806, f"CUT / PROFILE / {agent}".upper(), 16, sub, 700, "start", MONO, 1.2), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    if theme == "parasol-passing":
+        name_text, name_size = fit_text(name, 74, 860, 44)
+        role_text, role_size = fit_text(role, 30, 860, 18)
+        bio_lines = excerpt_lines(bio, 46, 3)
+        active_days = data.get("totals", {}).get("active_days", 0)
+        parts = [parasol_background(p, 5, base, static)]
+        parts.append(rise(f'<rect x="64" y="76" width="952" height="360" rx="20" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.12, 0.72, static, 0, 34))
+        parts.append(fade(text(98, 124, "FIELD NOTES / PROFILE", 20, p["accent4"], 700, "start", MONO, 1.4), base + 0.26, 0.48, static))
+        parts.append(fade(text(98, 190, "你好，我是", 30, p["ink2"], 500, "start", SERIF), base + 0.3, 0.5, static))
+        parts.append(letter_stagger(name_text, 96, 288, name_size, p["ink"], 700, "start", SERIF, -2, base + 0.34, 0.05, 0.4, static))
+        parts.append(fade(text(98, 350, role_text, role_size, p["ink2"], 500, "start", SERIF), base + 0.72, 0.5, static))
+        parts.append(rise(f'<rect x="64" y="500" width="952" height="480" rx="18" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.78, 0.74, static, 0, 32))
+        parts.append(fade(text(100, 556, "关于我 / ABOUT", 20, p["accent4"], 700, "start", MONO, 1.4), base + 0.88, 0.48, static))
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(100, 626 + index * 48, line_text, 30, p["ink"], 500, "start", SERIF), base + 0.94 + index * 0.06, 0.5, static))
+        if tags:
+            parts.append(focus_chips(100, 822, tags, fill=p["panel"], stroke=p["line"], color=p["ink2"], font=SERIF, radius=18, max_width=880, begin=base + 1.1, static=static))
+        parts.append(fade(text(100, 936, f"YEAR {year}  /  AGENT {agent}".upper(), 18, p["ink2"], 700, "start", MONO, 1.1), base + 1.16, 0.48, static))
+        parts.append(rise(f'<rect x="64" y="1580" width="952" height="150" rx="18" fill="{p["panel2"]}" opacity="0.95"/>', base + 1.2, 0.7, static, 0, 30))
+        parts.append(fade(text(100, 1642, f"走过 {active_days} 个活跃日，穿过一组持续生长的工作。", 27, p["ink"], 500, "start", SERIF), base + 1.28, 0.52, static))
+        parts.append(fade(text(100, 1698, "继续向前  →", 21, p["accent4"], 700, "start", MONO, 1.2), base + 1.34, 0.5, static))
+        parts.append(fade(text(540, 1812, "PROFILE / A PARASOL IN PASSING", 20, p["ink"], 700, "middle", MONO, 1.2), base + 1.44, 0.48, static))
+        return "".join(parts)
+
+    if theme == "kern-type":
+        name_text, name_size = fit_text(name, 160, 920 / 0.72, 60)
+        role_text, role_size = fit_text(role, 30, 900, 18)
+        bio_lines = excerpt_lines(bio, 54, 3)
+        parts = [
+            kern_background(p, 0, base, static),
+            fade(text(72, 122, "PROFILE / 你好", 22, p["accent2"], 700, "start", MONO, 1.4), base + 0.08, 0.48, static),
+            rise(kern_text(28, 430, "HELLO,", 200, p["ink"], 800, 0.72, "start", -6), base + 0.14, 0.72, static, 0, 34),
+            letter_stagger(name_text, 52, 668, name_size, p["accent2"], 800, "start", SANS, -4, base + 0.32, 0.045, 0.36, static, 0.72),
+            fade(text(58, 736, role_text, role_size, p["ink2"], 500), base + 0.68, 0.5, static),
+        ]
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(58, 814 + index * 46, line_text, 28, p["ink2"], 400), base + 0.76 + index * 0.06, 0.5, static))
+        if tags:
+            parts.append(focus_chips(58, 1000, tags, fill="#0F0F10", stroke=p["accent2"], color=p["ink"], radius=0, max_width=920, begin=base + 0.96, static=static))
+        parts.append(fade(text(1016, 1400, "PROFILE / 00", 22, p["muted"], 700, "end", MONO, 1.4), base + 1.1, 0.48, static))
+        parts.append(fade(kern_text(56, 1768, year, 190, p["accent2"], 800, 0.72), base + 1.16, 0.56, static))
+        parts.append(fade(text(1016, 1712, "YEAR IN TYPE", 22, "#F7F7EF", 700, "end", MONO, 1.4), base + 1.24, 0.46, static))
+        parts.append(fade(text(56, 1830, f"AI × WORK / {agent}".upper(), 18, "#F7F7EF", 700, "start", MONO, 1.2), base + 1.32, 0.46, static))
+        return "".join(parts)
+
+    if theme == "shutter-spread":
+        cream = p["on_accent"]
+        name_text, name_size = fit_text(name, 104, 900, 54)
+        role_text, role_size = fit_text(role, 32, 900, 18)
+        bio_lines = excerpt_lines(bio, 46, 3)
+        parts = [
+            shutter_red_frame(p, base, static, f"CODEX ANNUAL / {year}", "PROFILE / 00"),
+            fade(text(64, 146, "CHAPTER 00 / PROFILE", 20, cream, 700, "start", MONO, 1.4), base + 0.14, 0.48, static),
+            fade(text(66, 198, "先认识一下，这一年的作者。", 27, "#FFE0D6", 500), base + 0.3, 0.5, static),
+            fade(text(62, 330, "你好，我是", 54, cream, 700, "start", SANS, -1), base + 0.2, 0.55, static),
+            letter_stagger(name_text, 60, 484, name_size, cream, 700, "start", SANS, -4, base + 0.3, 0.05, 0.4, static),
+            fade(text(64, 552, role_text, role_size, "#FFE0D6", 500), base + 0.66, 0.5, static),
+            rise(f'<rect x="64" y="640" width="952" height="580" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="3"/>', base + 0.62, 0.76, static, 0, 34),
+            fade(text(104, 702, "ABOUT / 关于我", 19, p["accent"], 700, "start", MONO, 1.4), base + 0.84, 0.48, static),
+        ]
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(104, 782 + index * 48, line_text, 31, p["ink2"], 500), base + 0.9 + index * 0.06, 0.5, static))
+        if tags:
+            parts.append(focus_chips(104, 960, tags, fill=p["accent"], stroke=None, color=cream, radius=0, max_width=872, begin=base + 1.04, static=static))
+        parts.append(fade(text(104, 1176, year, 96, p["accent"], 700, "start", SANS, -4), base + 1.12, 0.54, static))
+        parts.append(fade(text(976, 1160, "PAGE 00 / THE AUTHOR", 18, p["ink2"], 700, "end", MONO, 1.2), base + 1.18, 0.48, static))
+        parts.append(fade(text(64, 1330, "先认识人，再翻开一年。", 38, cream, 700), base + 1.22, 0.52, static))
+        parts.append(rise(quad_rotated(f'<rect x="64" y="1400" width="400" height="84" fill="{p["panel2"]}"/>' + text(88, 1454, "TURN THE PAGE →", 24, p["ink"], 700, "start", MONO, 1.2), -2, 264, 1442), base + 1.3, 0.7, static, 0, 26))
+        parts.append(fade(text(64, 1806, "PROFILE / EVERY YEAR HAS AN AUTHOR", 18, "#FFE0D6", 700, "start", MONO, 1.2), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    if theme == "riso-print":
+        name_text, name_size = fit_text(name, 140, 1040, 58)
+        role_text, role_size = fit_text(role, 32, 900, 18)
+        bio_lines = excerpt_lines(bio, 46, 3)
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            halftone_dots(760, 70, 4, 12, 14, 2.0, p["accent"], 0.18),
+            combined_lines([(64, 122, 1016, 122), (64, 1794, 1016, 1794)], p["line"], 2, 0.86),
+            fade(text(64, 84, "TWO-COLOUR PRESS / CODEX 2026", 19, p["ink"], 700, "start", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(1016, 84, "PROFILE / 00", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(64, 156, "ABOUT THE MAKER / 关于我", 20, p["accent2"], 800, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            rise(riso_text(54, 310, "HELLO,", 138, p["ink"], p["accent"], p["accent2"], 800, "start", -6, 0.86), base + 0.14, 0.72, static, 0, 34),
+            rise(riso_text(54, 486, name_text, name_size, p["ink"], p["accent"], p["accent2"], 800, "start", -4, 0.86), base + 0.28, 0.72, static, 0, 34),
+            fade(text(64, 560, role_text, role_size, p["ink2"], 500), base + 0.64, 0.5, static),
+            rise(f'<rect x="64" y="640" width="952" height="420" fill="{p["accent2"]}"/>', base + 0.7, 0.76, static, 0, 32),
+            fade(text(100, 700, "ABOUT / 关于我", 18, p["bg"], 700, "start", MONO, 1.4), base + 0.88, 0.46, static),
+        ]
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(100, 772 + index * 48, line_text, 30, p["bg"], 500), base + 0.92 + index * 0.06, 0.5, static))
+        if tags:
+            parts.append(focus_chips(100, 952, tags, fill=p["bg"], stroke=None, color=p["ink"], radius=0, max_width=872, begin=base + 1.06, static=static))
+        parts.append(fade(text(64, 1196, "ONE PERSON / ONE YEAR", 20, p["muted"], 700, "start", MONO, 1.3), base + 1.12, 0.48, static))
+        parts.append(fade(text(64, 1258, "两块油墨，一个人，一整年。", 36, p["ink"], 800), base + 1.18, 0.52, static))
+        parts.append(riso_stamp(p, 850, 1220, 104, base + 1.16, static, year))
+        parts.append(fade(text(64, 1480, "记录留下颜色，也留下作者。", 30, p["ink2"], 600), base + 1.3, 0.5, static))
+        parts.append(fade(text(64, 1838, f"PROFILE / ONE YEAR IN PRINT / {year}".upper(), 19, p["muted"], 700, "start", MONO, 1.1), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    if theme == "dial-index":
+        name_text, name_size = fit_text(name, 112, 900, 54)
+        role_text, role_size = fit_text(role, 30, 900, 18)
+        bio_lines = excerpt_lines(bio, 56, 2)
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            fade(text(64, 92, "00 / DIAL INDEX", 20, p["muted"], 700, "start", MONO, 1.4), base + 0.06, 0.46, static),
+            fade(text(1016, 92, f"PROFILE / {year}", 20, p["muted"], 700, "end", MONO, 1.4), base + 0.1, 0.46, static),
+            cutout_image("cutouts/dial-index.png", 64, 130, 110, 31, base + 0.14, static, motion="fade", opacity=0.9),
+            fade(text(64, 272, "你好，我是", 58, p["ink2"], 500), base + 0.18, 0.5, static),
+            letter_stagger(name_text, 62, 424, name_size, p["ink"], 700, "start", SANS, -3, base + 0.26, 0.05, 0.4, static),
+            fade(text(64, 490, role_text, role_size, p["muted"], 500), base + 0.64, 0.5, static),
+        ]
+        ring = [f'<circle cx="540" cy="858" r="206" fill="none" stroke="{p["line"]}" stroke-width="44"/>',
+                f'<circle cx="540" cy="858" r="238" fill="none" stroke="{p["line"]}" stroke-width="2"/>']
+        for index in range(12):
+            radians = math.radians(index * 30 - 90)
+            x1 = 540 + 222 * math.cos(radians)
+            y1 = 858 + 222 * math.sin(radians)
+            x2 = 540 + 240 * math.cos(radians)
+            y2 = 858 + 240 * math.sin(radians)
+            ring.append(f'<path d="M {fmt(x1)} {fmt(y1)} L {fmt(x2)} {fmt(y2)}" stroke="{p["ink"]}" stroke-width="{6 if index % 3 == 0 else 2}" opacity="0.7"/>')
+        ring.append(text(540, 862, year, 118, p["ink"], 700, "middle", SANS, -5))
+        ring.append(text(540, 916, "YEAR IN NUMBERS", 17, p["muted"], 700, "middle", MONO, 1.4))
+        parts.append(fade("".join(ring), base + 0.78, 0.6, static))
+        for index, line_text in enumerate(bio_lines):
+            parts.append(fade(text(540, 1218 + index * 46, line_text, 30, p["ink2"], 500, "middle"), base + 0.96 + index * 0.07, 0.5, static))
+        rows = [("NAME", name_text), ("ROLE", role_text), ("FOCUS", " · ".join(tags) if tags else "AI 协作"), ("AGENT", agent)]
+        for index, (label, value) in enumerate(rows):
+            y = 1376 + index * 88
+            parts.append(line(64, y - 48, 1016, y - 48, base + 1.06 + index * 0.06, static, p["line"], 2))
+            parts.append(fade(text(64, y, label, 20, p["muted"], 700, "start", MONO, 1.4), base + 1.08 + index * 0.06, 0.46, static))
+            parts.append(fade(text(1016, y, truncate_units(value, 44), 30, p["ink"], 600, "end"), base + 1.12 + index * 0.06, 0.46, static))
+        parts.append(fade(text(540, 1802, "PROFILE / EVERY NUMBER HAS A SCALE", 19, p["muted"], 700, "middle", MONO, 1.2), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    raise ValueError(f"Unknown theme for profile page: {theme}")
+
+
+def draw_outlook_page(theme: str, data: dict, static: bool, base: float) -> str:
+    o = outlook_content(data)
+    p = palette(theme, 9)
+    title = o["title"]
+    lead = o["lead"]
+    points = o["points"]
+    year = o["year"]
+    next_year = o["next_year"]
+
+    if theme == "xdr-noir":
+        title_text, title_size = fit_text(title, 92, 900, 50)
+        lead_lines = excerpt_lines(lead, 60, 2)
+        parts = [
+            f'<rect width="1080" height="1920" fill="#000000"/>',
+            fade(section_tab("OUTLOOK / 对 AI 的展望", 64, 86, p["muted"]), base + 0.06, 0.5, static),
+            fade(section_tab(next_year, 1016, 86, p["muted"], MONO, 20, "end"), base + 0.1, 0.5, static),
+            fade(text(64, 158, "NEXT / 明天见", 21, p["accent"], 700, "start", MONO, 1.4), base + 0.12, 0.5, static),
+            letter_stagger(title_text, 62, 292, title_size, p["ink"], 700, "start", SANS, -3, base + 0.18, 0.05, 0.4, static),
+        ]
+        for index, line_text in enumerate(lead_lines):
+            parts.append(fade(text(66, 360 + index * 40, line_text, 27, p["muted"], 400), base + 0.56 + index * 0.07, 0.5, static))
+        for index, (point_title, point_text) in enumerate(points):
+            y = 512 + index * 214
+            card = (
+                f'<rect x="64" y="{y}" width="952" height="184" rx="32" fill="{p["panel"]}" stroke="{p["line"]}" stroke-width="2"/>'
+                + text(106, y + 58, f"0{index + 1}", 20, p["accent"], 700, "start", MONO, 1.3)
+                + text(106, y + 114, truncate_units(point_title, 26), 36, p["ink"], 700)
+                + text(106, y + 156, truncate_units(point_text, 50), 23, p["ink2"], 400)
+            )
+            parts.append(rise(card, base + 0.66 + index * 0.12, 0.7, static, 0, 30))
+        parts.append(fade(text(540, 1352, "SEE YOU IN " + next_year, 18, p["muted"], 700, "middle", MONO, 1.6), base + 1.06, 0.48, static))
+        see_text, see_size = fit_text(o["see_you"], 150, 900, 72)
+        parts.append(letter_stagger(see_text, 540, 1544, see_size, p["ink"], 700, "middle", SANS, -5, base + 1.12, 0.07, 0.42, static))
+        parts.append(line(424, 1610, 656, 1610, base + 1.36, static, p["accent"], 3, opacity=0.9))
+        parts.append(fade(text(540, 1686, truncate_units(o["closing"], 30), 28, p["ink2"], 500, "middle"), base + 1.34, 0.52, static))
+        parts.append(fade(text(540, 1804, "OUTLOOK / ONE YEAR AHEAD", 18, p["muted"], 600, "middle", MONO, 1.3), base + 1.46, 0.5, static))
+        return "".join(parts)
+
+    if theme == "orvane-swiss":
+        title_text, title_size = fit_text(title, 92, 900, 48)
+        lead_lines = excerpt_lines(lead, 58, 2)
+        parts = [
+            orvane_background(p, 9),
+            fade(text(64, 96, "FIG. 09  /  OUTLOOK", 22, p["ink"], 700, "start", MONO, 1.5), base + 0.08, 0.5, static),
+            line(64, 126, 1016, 126, base + 0.12, static, p["ink"], 2),
+            letter_stagger(title_text, 60, 262, title_size, p["ink"], 700, "start", SANS, -3, base + 0.18, 0.05, 0.4, static),
+        ]
+        for index, line_text in enumerate(lead_lines):
+            parts.append(fade(text(66, 330 + index * 40, line_text, 27, p["muted"], 400), base + 0.56 + index * 0.07, 0.5, static))
+        for index, (point_title, point_text) in enumerate(points):
+            y = 486 + index * 224
+            row = (
+                line(64, y, 1016, y, base + 0.74 + index * 0.1, static, p["ink"], 2)
+                + text(60, y + 118, f"0{index + 1}", 74, p["accent"], 700, "start", MONO, -2)
+                + text(214, y + 78, truncate_units(point_title, 24), 40, p["ink"], 700)
+                + text(216, y + 130, truncate_units(point_text, 56), 24, p["ink2"], 400)
+            )
+            parts.append(fade(row, base + 0.74 + index * 0.1, 0.52, static))
+        see_text, see_size = fit_text(o["see_you"], 168, 900, 76)
+        parts.append(letter_stagger(see_text, 60, 1360, see_size, p["accent"], 700, "start", SANS, -4, base + 1.14, 0.07, 0.42, static))
+        parts.append(fade(text(64, 1446, truncate_units(o["closing"], 26), 40, p["ink"], 700), base + 1.36, 0.52, static))
+        parts.append(line(64, 1506, 1016, 1506, base + 1.4, static, p["ink"], 2))
+        parts.append(fade(text(64, 1566, "END MATTER / SEE YOU NEXT YEAR", 20, p["muted"], 700, "start", MONO, 1.3), base + 1.42, 0.48, static))
+        parts.append(fade(text(64, 1802, "FIG. 09 — The year ahead.", 20, p["muted"], 600, "start", MONO), base + 1.48, 0.5, static))
+        return "".join(parts)
+
+    if theme == "quad-montage":
+        cream, ink, sub, orange, dark = p["panel2"], p["ink"], p["ink2"], p["accent"], p["accent2"]
+        title_text, title_size = fit_text(title, 96, 900, 50)
+        lead_text, lead_size = fit_text(lead, 27, 880, 20)
+        specs = [
+            (orange, ink, "#5E3424", None, -0.8),
+            (dark, cream, "#C6B9AC", None, 0.8),
+            (cream, ink, sub, ink, -0.6),
+        ]
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            fade(text(64, 152, "FINAL CUT / 对 AI 的展望", 20, orange, 700, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            letter_stagger(title_text, 58, 292, title_size, ink, 700, "start", SANS, -3, base + 0.14, 0.05, 0.4, static),
+            fade(text(64, 352, lead_text, lead_size, sub, 500), base + 0.52, 0.52, static),
+        ]
+        for index, ((point_title, point_text), spec) in enumerate(zip(points, specs)):
+            y = 432 + index * 258
+            bg, fg, card_sub, border, rotate = spec
+            body = (
+                f'<rect x="64" y="{y}" width="952" height="218" rx="24" fill="{bg}"'
+                + (f' stroke="{border}" stroke-width="4"' if border else "")
+                + "/>"
+                + text(98, y + 58, f"0{index + 1} / NEXT", 19, fg if index != 2 else orange, 700, "start", MONO, 1.3)
+                + text(98, y + 122, truncate_units(point_title, 24), 40, fg, 700)
+                + text(98, y + 172, truncate_units(point_text, 46), 24, card_sub, 500)
+            )
+            parts.append(rise(quad_rotated(body, rotate, 540, y + 109), base + 0.58 + index * 0.1, 0.7, static, 0, 30))
+        parts.append(rise(f'<rect x="0" y="1240" width="1080" height="480" fill="{dark}"/>', base + 0.96, 0.76, static, 0, 30))
+        parts.append(fade(text(64, 1326, "SEE YOU NEXT YEAR", 18, orange, 700, "start", MONO, 1.4), base + 1.06, 0.48, static))
+        see_text, see_size = fit_text(o["see_you"], 176, 880, 76)
+        parts.append(letter_stagger(see_text, 58, 1546, see_size, cream, 700, "start", SANS, -5, base + 1.12, 0.07, 0.42, static))
+        parts.append(fade(f'<rect x="64" y="1598" width="180" height="12" fill="{orange}"/>', base + 1.32, 0.5, static))
+        parts.append(fade(text(64, 1684, truncate_units(o["closing"], 34), 30, "#C6B9AC", 500), base + 1.36, 0.52, static))
+        parts.append(fade(text(1016, 1810, "CUT / NEXT / SEE YOU", 16, sub, 700, "end", MONO, 1.2), base + 1.46, 0.46, static))
+        return "".join(parts)
+
+    if theme == "parasol-passing":
+        title_text, title_size = fit_text(title, 68, 880, 36)
+        lead_text = truncate_units(lead, 58)
+        parts = [
+            parasol_background(p, 6, base, static),
+            rise(f'<rect x="64" y="76" width="952" height="270" rx="20" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.12, 0.72, static, 0, 34),
+            fade(text(98, 130, "OUTLOOK / 对 AI 的展望", 20, p["accent4"], 700, "start", MONO, 1.4), base + 0.28, 0.48, static),
+            letter_stagger(title_text, 94, 218, title_size, p["ink"], 700, "start", SERIF, -2, base + 0.34, 0.05, 0.4, static),
+            fade(text(98, 282, lead_text, 26, p["ink2"], 400, "start", SERIF), base + 0.7, 0.5, static),
+        ]
+        for index, (point_title, point_text) in enumerate(points):
+            y = 408 + index * 228
+            card = (
+                f'<rect x="64" y="{y}" width="952" height="200" rx="18" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>'
+                + text(100, y + 54, f"0{index + 1} / 展望", 19, p["accent4"], 700, "start", MONO, 1.3)
+                + text(100, y + 108, truncate_units(point_title, 26), 36, p["ink"], 700, "start", SERIF)
+                + text(100, y + 158, truncate_units(point_text, 54), 26, p["ink2"], 400, "start", SERIF)
+            )
+            parts.append(rise(card, base + 0.6 + index * 0.1, 0.7, static, 0, 28))
+        parts.append(rise(f'<rect x="64" y="1240" width="952" height="300" rx="20" fill="{p["panel2"]}" opacity="0.96"/>', base + 0.94, 0.72, static, 0, 30))
+        parts.append(fade(text(100, 1298, f"THE NEXT CROSSING / {next_year}", 18, p["accent4"], 700, "start", MONO, 1.3), base + 1.04, 0.48, static))
+        see_text, see_size = fit_text(o["see_you"], 148, 880, 68)
+        parts.append(letter_stagger(see_text, 96, 1436, see_size, p["ink"], 700, "start", SERIF, -3, base + 1.1, 0.07, 0.42, static))
+        parts.append(fade(text(100, 1500, truncate_units(o["closing"], 30), 26, p["ink2"], 500, "start", SERIF), base + 1.34, 0.5, static))
+        parts.append(fade(text(540, 1812, f"{year}  →  {next_year}  /  KEEP WALKING", 25, p["ink"], 700, "middle", MONO, 1.2), base + 1.46, 0.5, static))
+        return "".join(parts)
+
+    if theme == "kern-type":
+        title_text, title_size = fit_text(title, 50, 900, 26)
+        lead_text = truncate_units(lead, 50)
+        parts = [
+            kern_background(p, 8, base, static),
+            fade(text(72, 132, "OUTLOOK / 对 AI 的展望", 22, p["accent2"], 700, "start", MONO, 1.4), base + 0.08, 0.48, static),
+            rise(kern_text(48, 392, "NEXT", 230, p["ink"], 800, 0.70, "start", -6), base + 0.14, 0.72, static, 0, 34),
+            fade(text(56, 462, title_text, title_size, p["ink"], 700), base + 0.56, 0.5, static),
+            fade(text(58, 514, lead_text, 26, p["ink2"], 400), base + 0.64, 0.5, static),
+        ]
+        for index, (point_title, point_text) in enumerate(points):
+            y = 612 + index * 200
+            row = (
+                text(58, y + 10, f"0{index + 1}", 26, p["accent2"], 700, "start", MONO, 1.2)
+                + text(120, y + 8, truncate_units(point_title, 24), 44, p["ink"], 700)
+                + text(120, y + 56, truncate_units(point_text, 46), 24, p["muted"], 400)
+                + line(58, y + 94, 1016, y + 94, base + 0.82 + index * 0.1, static, p["line"], 2)
+            )
+            parts.append(fade(row, base + 0.78 + index * 0.1, 0.5, static))
+        parts.append(fade(text(56, 1386, truncate_units(o["closing"], 28), 36, "#F7F7EF", 700), base + 1.06, 0.5, static))
+        see_text, see_size = fit_text(o["see_you"], 170, 900 / 0.78, 70)
+        parts.append(letter_stagger(see_text, 52, 1718, see_size, p["accent2"], 800, "start", SANS, -4, base + 1.12, 0.07, 0.4, static, 0.78))
+        parts.append(fade(text(1016, 1712, "SEE YOU NEXT YEAR", 20, "#F7F7EF", 700, "end", MONO, 1.3), base + 1.34, 0.46, static))
+        parts.append(fade(text(56, 1820, f"END / NOT END / {next_year}", 18, "#F7F7EF", 700, "start", MONO, 1.2), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    if theme == "shutter-spread":
+        cream = p["on_accent"]
+        title_text, title_size = fit_text(title, 88, 900, 48)
+        lead_text = truncate_units(lead, 58)
+        parts = [
+            shutter_red_frame(p, base, static, f"CODEX ANNUAL / {year}", "OUTLOOK / 10"),
+            fade(text(64, 146, "CHAPTER 09 / OUTLOOK", 20, cream, 700, "start", MONO, 1.4), base + 0.14, 0.48, static),
+            fade(text(66, 198, "下一章，写给 AI，也写给明年。", 27, "#FFE0D6", 500), base + 0.3, 0.5, static),
+            letter_stagger(title_text, 62, 302, title_size, cream, 700, "start", SANS, -3, base + 0.22, 0.05, 0.4, static),
+            fade(text(64, 362, lead_text, 26, "#FFE0D6", 400), base + 0.58, 0.5, static),
+        ]
+        for index, (point_title, point_text) in enumerate(points):
+            y = 420 + index * 226
+            card = (
+                f'<rect x="64" y="{y}" width="952" height="190" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="3"/>'
+                + text(104, y + 54, f"0{index + 1}", 18, p["accent"], 700, "start", MONO, 1.3)
+                + text(104, y + 112, truncate_units(point_title, 24), 36, p["ink"], 700)
+                + text(104, y + 160, truncate_units(point_text, 52), 24, p["ink2"], 400)
+            )
+            parts.append(rise(card, base + 0.56 + index * 0.1, 0.7, static, 0, 30))
+        parts.append(fade(text(64, 1372, "SEE YOU NEXT YEAR", 20, "#FFE0D6", 700, "start", MONO, 1.4), base + 0.94, 0.48, static))
+        see_text, see_size = fit_text(o["see_you"], 170, 900, 74)
+        parts.append(letter_stagger(see_text, 60, 1526, see_size, cream, 700, "start", SANS, -5, base + 1.0, 0.07, 0.42, static))
+        parts.append(fade(text(64, 1602, truncate_units(o["closing"], 32), 30, "#FFE0D6", 500), base + 1.28, 0.52, static))
+        parts.append(fade(text(64, 1806, "OUTLOOK / TURN THE PAGE INTO NEXT YEAR", 18, "#FFE0D6", 700, "start", MONO, 1.2), base + 1.42, 0.46, static))
+        return "".join(parts)
+
+    if theme == "riso-print":
+        title_text, title_size = fit_text(title, 44, 900, 24)
+        lead_lines = excerpt_lines(lead, 58, 2)
+        specs = [p["accent2"], p["accent"], p["accent2"]]
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            halftone_dots(760, 70, 4, 12, 14, 2.0, p["accent"], 0.18),
+            combined_lines([(64, 122, 1016, 122), (64, 1794, 1016, 1794)], p["line"], 2, 0.86),
+            fade(text(64, 84, "TWO-COLOUR PRESS / CODEX 2026", 19, p["ink"], 700, "start", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(1016, 84, "OUTLOOK / 10", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
+            fade(text(64, 156, "NEXT ISSUE / 对 AI 的展望", 20, p["accent2"], 800, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            rise(riso_text(54, 292, "NEXT ISSUE.", 124, p["ink"], p["accent"], p["accent2"], 800, "start", -6, 0.8), base + 0.14, 0.72, static, 0, 34),
+            fade(text(64, 372, title_text, title_size, p["ink"], 800), base + 0.56, 0.5, static),
+        ]
+        for index, line_text in enumerate(lead_lines):
+            parts.append(fade(text(64, 424 + index * 38, line_text, 25, p["ink2"], 500), base + 0.62 + index * 0.06, 0.5, static))
+        for index, (point_title, point_text) in enumerate(points):
+            y = 536 + index * 258
+            color = specs[index]
+            body = (
+                f'<rect x="{76 + 12}" y="{y + 12}" width="952" height="218" fill="{color}" opacity="0.92"/>'
+                + f'<rect x="76" y="{y}" width="952" height="218" fill="{p["panel2"]}" stroke="{p["ink"]}" stroke-width="3"/>'
+                + f'<rect x="76" y="{y}" width="14" height="218" fill="{color}"/>'
+                + text(120, y + 56, f"0{index + 1}", 20, color if color != p["accent2"] else p["accent2"], 800, "start", MONO, 1.3)
+                + text(120, y + 114, truncate_units(point_title, 24), 36, p["ink"], 800)
+                + text(120, y + 164, truncate_units(point_text, 50), 24, p["ink2"], 500)
+            )
+            parts.append(rise(body, base + 0.58 + index * 0.1, 0.7, static, 0, 28))
+        parts.append(fade(text(64, 1392, truncate_units(o["closing"], 34), 30, p["ink2"], 600), base + 0.94, 0.5, static))
+        see_text, see_size = fit_text(o["see_you"], 160, 1040, 68)
+        parts.append(rise(riso_text(54, 1596, see_text, see_size, p["ink"], p["accent"], p["accent2"], 800, "start", -5, 0.86), base + 1.0, 0.7, static, 0, 32))
+        parts.append(fade(text(64, 1664, "SEE YOU NEXT YEAR", 20, p["muted"], 800, "start", MONO, 1.3), base + 1.26, 0.48, static))
+        parts.append(fade(text(64, 1838, f"OUTLOOK / NEXT ISSUE / {next_year}", 19, p["muted"], 700, "start", MONO, 1.1), base + 1.4, 0.46, static))
+        return "".join(parts)
+
+    if theme == "dial-index":
+        title_text, title_size = fit_text(title, 74, 900, 40)
+        lead_text = truncate_units(lead, 58)
+        parts = [
+            f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+            fade(text(64, 92, "09 / DIAL INDEX", 20, p["muted"], 700, "start", MONO, 1.4), base + 0.06, 0.46, static),
+            fade(text(1016, 92, f"OUTLOOK / {year}", 20, p["muted"], 700, "end", MONO, 1.4), base + 0.1, 0.46, static),
+            cutout_image("cutouts/dial-index.png", 64, 130, 110, 31, base + 0.14, static, motion="fade", opacity=0.9),
+            letter_stagger(title_text, 62, 262, title_size, p["ink"], 700, "start", SANS, -3, base + 0.18, 0.05, 0.4, static),
+            fade(text(66, 326, lead_text, 27, p["muted"], 400), base + 0.56, 0.5, static),
+        ]
+        for index, (point_title, point_text) in enumerate(points):
+            y = 478 + index * 208
+            parts.append(line(64, y - 58, 1016, y - 58, base + 0.76 + index * 0.08, static, p["line"], 2))
+            parts.append(fade(text(62, y + 22, f"0{index + 1}", 70, p["ink"], 700, "start", SANS, -4), base + 0.8 + index * 0.08, 0.54, static))
+            parts.append(fade(text(222, y - 6, truncate_units(point_title, 26), 34, p["ink"], 700), base + 0.84 + index * 0.08, 0.48, static))
+            parts.append(fade(text(224, y + 38, truncate_units(point_text, 48), 24, p["muted"], 400), base + 0.9 + index * 0.08, 0.48, static))
+        parts.append(fade(text(540, 1288, f"NEXT / {next_year}", 20, p["accent"], 700, "middle", MONO, 1.5), base + 1.04, 0.48, static))
+        see_text, see_size = fit_text(o["see_you"], 156, 900, 70)
+        parts.append(letter_stagger(see_text, 540, 1474, see_size, p["ink"], 700, "middle", SANS, -5, base + 1.1, 0.07, 0.42, static))
+        parts.append(line(420, 1536, 660, 1536, base + 1.34, static, p["accent"], 4))
+        parts.append(fade(text(540, 1602, truncate_units(o["closing"], 30), 27, p["ink2"], 500, "middle"), base + 1.32, 0.5, static))
+        parts.append(fade(text(540, 1802, f"{year} → {next_year} / ONE CONTINUING INDEX", 19, p["muted"], 700, "middle", MONO, 1.2), base + 1.46, 0.46, static))
+        return "".join(parts)
+
+    raise ValueError(f"Unknown theme for outlook page: {theme}")
+
+
 SCREEN_RENDERERS = {
     "xdr-noir": draw_xdr_screen,
     "orvane-swiss": draw_orvane_screen,
@@ -2470,9 +3957,46 @@ SCREEN_RENDERERS = {
 }
 
 
-def build_long_svg(theme: str, data: dict, static: bool = False) -> str:
+def page_plan(data: dict) -> list[str]:
+    pages = ["profile"] if profile_content(data) else []
+    pages.extend(["annual"] * 9)
+    pages.append("outlook")
+    return pages
+
+
+def page_count(data: dict) -> int:
+    return len(page_plan(data))
+
+
+def shift_svg_begin(svg: str, delta: float) -> str:
+    if not delta:
+        return svg
+    return re.sub(
+        r'begin="([0-9.]+)s"',
+        lambda match: f'begin="{fmt(round(float(match.group(1)) + delta, 2))}s"',
+        svg,
+    )
+
+
+def build_pages(theme: str, data: dict, static: bool) -> list[str]:
     renderer = SCREEN_RENDERERS[theme]
-    screens = [(SCREEN * index, renderer(index, data, static)) for index in range(8)]
+    pages = []
+    slot = 0
+    if profile_content(data):
+        pages.append(draw_profile_page(theme, data, static, slot * SCREEN_SECONDS))
+        slot += 1
+    for phase in range(9):
+        body = renderer(phase, data, static)
+        if not static and slot != phase:
+            body = shift_svg_begin(body, (slot - phase) * SCREEN_SECONDS)
+        pages.append(body)
+        slot += 1
+    pages.append(draw_outlook_page(theme, data, static, slot * SCREEN_SECONDS))
+    return pages
+
+
+def build_long_svg(theme: str, data: dict, static: bool = False) -> str:
+    screens = [(SCREEN * index, body) for index, body in enumerate(build_pages(theme, data, static))]
     height = SCREEN * len(screens)
     cover = palette(theme, 0)
     content = "".join(f'<g transform="translate(0 {offset})">{screen}</g>' for offset, screen in screens)
@@ -2514,20 +4038,23 @@ def ambient_overlay(theme: str, screen: int) -> str:
         )
     duration = 3.2 + (screen % 4) * 0.35
     return (
-        '<g opacity="0.76">'
-        f'<animateTransform attributeName="transform" type="translate" values="0 0;0 9;0 0" '
+        '<g opacity="0.74">'
+        f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 9;0 0" '
         f'begin="0s" dur="{duration:.2f}s" repeatCount="indefinite" calcMode="spline" '
-        f'keyTimes="0;0.5;1" keySplines="0.4 0 0.2 1;0.4 0 0.2 1"/>'
-        f"{shape}</g>"
+        f'keyTimes="0;0.5;1" keySplines="0.4 0 0.2 1;0.4 0 0.2 1"/>{shape}</g>'
+        f'<g opacity="0"><circle cx="{x + 1}" cy="{y + 40}" r="3" fill="{p["accent"]}"/>'
+        f'<animate attributeName="opacity" values="0;1;0" begin="{0.35 + (screen % 3) * 0.55:.2f}s" '
+        f'dur="{duration + 1.1:.2f}s" repeatCount="indefinite" calcMode="spline" '
+        f'keyTimes="0;0.5;1" keySplines="0.4 0 0.2 1;0.4 0 0.2 1"/></g>'
+        "</g>"
     )
 
 
 def build_scroll_svg(theme: str, data: dict) -> str:
-    """All eight screens are present immediately and readable while scrolling."""
-    renderer = SCREEN_RENDERERS[theme]
+    """All pages are present immediately and readable while scrolling."""
     screens = [
-        (SCREEN * index, renderer(index, data, True) + ambient_overlay(theme, index))
-        for index in range(8)
+        (SCREEN * index, body + ambient_overlay(theme, index))
+        for index, body in enumerate(build_pages(theme, data, True))
     ]
     height = SCREEN * len(screens)
     cover = palette(theme, 0)
@@ -2549,7 +4076,7 @@ def build_cover_svg(theme: str, data: dict) -> str:
     return localize_snapshot_copy(svg, data, theme)
 
 
-def build_canvas(screen_count: int = 8) -> str:
+def build_canvas(screen_count: int = 9) -> str:
     previous = 100.0
     steps = []
     for index in range(1, screen_count):
@@ -2577,12 +4104,12 @@ def build_scroll_article(long_svg: str, theme: str) -> str:
     )
 
 
-def build_timeline_article(long_svg: str, theme: str) -> str:
+def build_timeline_article(long_svg: str, theme: str, screen_count: int = 9) -> str:
     cover_bg = palette(theme, 0)["bg"]
     return (
         f'<section style="overflow:hidden;line-height:0;text-align:center;background-color:{cover_bg};">'
         f'<section style="height:0;overflow:visible;line-height:0;width:100%;">{long_svg}</section>'
-        f"{build_canvas()}</section>"
+        f"{build_canvas(screen_count)}</section>"
     )
 
 
@@ -2605,7 +4132,7 @@ PREVIEW_TEMPLATE = """<!doctype html>
   .tail{padding:24px 18px;text-align:center;font-family:ui-monospace,Menlo,monospace;font-size:10px;color:color-mix(in srgb,var(--ink) 48%,transparent);background:var(--paper)}
 </style></head><body>
 <div class="bar"><a class="back" href="../gallery.html">返回风格库</a><button onclick="replay()">重播</button><button onclick="copyIt()">复制到公众号</button><span id="msg"></span></div>
-<main class="wrap"><div class="head"><h1>__TITLE__</h1><p>__STYLE_NAME__ · 8 屏 · __MOTION_LABEL__</p></div><div id="art"></div><div class="tail">__TAIL__</div></main>
+<main class="wrap"><div class="head"><h1>__TITLE__</h1><p>__STYLE_NAME__ · __SCREEN_COUNT__ 屏 · __MOTION_LABEL__</p></div><div id="art"></div><div class="tail">__TAIL__</div></main>
 <template id="src">__ARTICLE__</template>
 <script>
 const art=document.getElementById('art');
@@ -2625,10 +4152,10 @@ art.innerHTML=source;
 </script></body></html>"""
 
 
-def preview_html(title: str, theme: str, article: str, motion: str = "scroll") -> str:
+def preview_html(title: str, theme: str, article: str, motion: str = "scroll", screen_count: int = 9) -> str:
     p = palette(theme, 0)
     if motion == "timeline":
-        motion_label = "定时展开 · 约 45 秒"
+        motion_label = f"定时展开 · 约 {max(1, screen_count * SCREEN_SECONDS - 3)} 秒"
         tail = "定时叙事版 · 页面会按时间顺序自动展开"
         copy_status = "已复制定时叙事版，可粘贴到公众号编辑器"
     else:
@@ -2638,6 +4165,7 @@ def preview_html(title: str, theme: str, article: str, motion: str = "scroll") -
     return (
         PREVIEW_TEMPLATE.replace("__TITLE__", html.escape(title))
         .replace("__STYLE_NAME__", THEMES[theme]["name"])
+        .replace("__SCREEN_COUNT__", str(screen_count))
         .replace("__MOTION_LABEL__", motion_label)
         .replace("__TAIL__", tail)
         .replace("__COPY_STATUS__", copy_status)
@@ -2690,7 +4218,7 @@ GALLERY_TEMPLATE = """<!doctype html>
   <h1>__HEADLINE__</h1>
   <p>__AGENT__ 的年度记录经过同一套确定性聚合，再进入 8 套原创视觉系统。主交付版全页始终可滚动，文字不等待计时器出现；每套同时保留定时叙事版与静态终态。</p>
   <div class="hero-actions"><a class="cta" href="final/preview.html">打开直出版</a><a href="final/timeline-preview.html">查看定时叙事版</a></div>
-  <div class="meta"><span class="pill">8 屏</span><span class="pill">1080 × 15360</span><span class="pill">纯 SVG · 无 JS 正文</span><span class="pill">手动滚动 + 定时叙事 + 静态</span></div>
+  <div class="meta"><span class="pill">__SCREEN_COUNT__ 屏</span><span class="pill">1080 × __HEIGHT__</span><span class="pill">纯 SVG · 无 JS 正文</span><span class="pill">手动滚动 + 定时叙事 + 静态</span></div>
 </header>
 <main><div class="grid">__CARDS__</div></main>
 </body></html>"""
@@ -2724,25 +4252,31 @@ def build_gallery(data: dict, selected: list[str] | None = None) -> str:
         GALLERY_TEMPLATE.replace("__CARDS__", "".join(cards))
         .replace("__HEADLINE__", headline)
         .replace("__AGENT__", html.escape(str(agent_name)))
+        .replace("__SCREEN_COUNT__", str(page_count(data)))
+        .replace("__HEIGHT__", str(SCREEN * page_count(data)))
     )
 
 
 def timeline(data: dict, theme: str) -> dict:
-    names = ["封面", "年度尺度", "月度节奏", "时间去向", "核心项目", "产品索引", "工具、内容与实验", "明年继续"]
+    names = []
+    if profile_content(data):
+        names.append("关于我")
+    names.extend(["封面", "年度尺度", "月度节奏", "时间去向", "核心项目", "产品索引", "工具、内容与实验", "逐日活跃", "明年继续", "AI 展望"])
+    count = len(names)
     return {
         "title": data["title"],
         "style": theme,
         "style_name": THEMES[theme]["name"],
         "agent": (data.get("_agent") or {}).get("name") or data.get("agent", {}).get("name"),
         "primary_motion": "manual_scroll",
-        "ambient_loops": 8,
+        "ambient_loops": count,
         "width": WIDTH,
-        "height": SCREEN * 8,
+        "height": SCREEN * count,
         "screens": [
             {"screen": index, "name": name, "start": float(index * SCREEN_SECONDS)}
             for index, name in enumerate(names)
         ],
-        "total_seconds": 45.2,
+        "total_seconds": round(count * SCREEN_SECONDS - 2.8, 1),
     }
 
 
@@ -2753,11 +4287,12 @@ def render_theme(theme: str, data: dict, output_root: Path) -> dict:
     timeline_svg = build_long_svg(theme, data, False)
     static_svg = build_long_svg(theme, data, True)
     cover_svg = build_cover_svg(theme, data)
+    count = page_count(data)
     article = build_scroll_article(scroll_svg, theme)
-    timeline_article = build_timeline_article(timeline_svg, theme)
-    preview = preview_html(data["title"], theme, article, motion="scroll")
+    timeline_article = build_timeline_article(timeline_svg, theme, count)
+    preview = preview_html(data["title"], theme, article, motion="scroll", screen_count=count)
     timeline_preview = preview_html(
-        data["title"], theme, timeline_article, motion="timeline"
+        data["title"], theme, timeline_article, motion="timeline", screen_count=count
     )
     (out / "cover.svg").write_text(cover_svg, encoding="utf-8")
     (out / "long.svg").write_text(scroll_svg, encoding="utf-8")
@@ -2860,6 +4395,8 @@ def main() -> None:
         "title": data["title"],
         "agent": (data.get("_agent") or {}).get("name") or data.get("agent", {}).get("name"),
         "year": data.get("year"),
+        "screens": page_count(data),
+        "has_profile": bool(profile_content(data)),
         "motion_modes": {
             "primary": "manual-scroll",
             "primary_files": ["long.svg", "article.html", "preview.html"],

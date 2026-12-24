@@ -17,8 +17,11 @@ AI Year Review SVG 是一套 Agent 中立的开源 Skill。它先确定你要总
 ## 为什么是它
 
 - **一句话直出**：不先让用户在 8 种风格里做选择题。一次生成全部模板，同时把推荐方案复制到 `final/`。
-- **手动滚动优先**：主版 8 屏始终存在，打开即可下滑阅读；装饰动画持续运行，但不再用计时器挡住下一屏。
-- **仍然带动画**：保留定时叙事版、永久装饰循环与静态终态，满足公众号发布、录屏和低端设备降级。
+- **手动滚动优先**：主版 10–11 屏始终存在，打开即可下滑阅读；装饰动画持续运行，但不再用计时器挡住下一屏。
+- **可选个人开场**：快照包含 `profile` 时，长图最开头会生成一页个人介绍；没有提供就跳过，不编造姓名与身份。
+- **AI 展望收尾**：每套最后都有一页对 AI 的展望，并自动写出下一年的“`YYYY` 见。”；可用 `outlook` 覆盖标题、要点与结语。
+- **逐日活跃热力**：每套模板都包含一整页年度日历热力图；有记录即点亮，每日 Token 完整时按消耗深浅分档，缺失时只区分有无记录，不伪造深浅。
+- **仍然带动画**：定时叙事版加入逐字显影、弹性落位与过冲回弹，手动滚动版保留循环微光与浮动装饰，另有静态终态。
 - **Agent 无关**：`agent.name` 是总结对象，`agent.invoked_in` 是当前调用平台，模板自动替换名称与年份。
 - **事实驱动**：数字来自原始记录或确定性聚合，不把缺失值编成“完整统计”。
 - **隐私先行**：支持隐藏项目、仅展示项目、别名和指标区间；默认清除邮箱、手机号、密钥与长令牌。
@@ -48,7 +51,7 @@ cd AISummary-longSVG
 
 ### 1. 从通用记录生成快照
 
-`records.json` 中每条记录至少提供 `started_at`、`project` 和 `category`。完整示例见 [`agent-records.example.json`](ai-year-review-svg/references/agent-records.example.json)。
+`records.json` 中每条记录至少提供 `started_at`、`project` 和 `category`；可选提供 `tokens`（或 `total_tokens`）用于逐日热力的深浅分档。个人介绍（`profile`）与展望文案（`outlook`）直接写在年度快照中，均为可选。完整记录示例见 [`agent-records.example.json`](ai-year-review-svg/references/agent-records.example.json)。
 
 ```bash
 python3 ai-year-review-svg/scripts/aggregate_records.py \
@@ -137,7 +140,7 @@ output/
 ├── final/                    # 可直接进入发布流程的推荐方案
 │   ├── preview.html          # 390px 手动滚动预览
 │   ├── article.html          # 复制到公众号的 HTML
-│   ├── long.svg              # 手动滚动主版：8 屏始终存在
+│   ├── long.svg              # 手动滚动主版：10–11 屏始终存在
 │   ├── timeline-preview.html # 可选定时叙事预览
 │   ├── timeline-article.html
 │   ├── timeline-long.svg
@@ -152,8 +155,8 @@ output/
 
 | 模式 | 文件 | 行为 |
 |---|---|---|
-| 手动滚动主版 | `long.svg` / `article.html` | 8 屏从一开始就处于最终可读状态；每屏保留不遮挡正文的 SMIL 装饰循环 |
-| 定时叙事版 | `timeline-long.svg` / `timeline-article.html` | 约 45 秒逐屏转场、数据入场与图表生长 |
+| 手动滚动主版 | `long.svg` / `article.html` | 10–11 屏从一开始就处于最终可读状态；每屏保留不遮挡正文的 SMIL 装饰循环 |
+| 定时叙事版 | `timeline-long.svg` / `timeline-article.html` | 约 57–63 秒逐屏转场、逐字显影、弹性落位与图表生长 |
 | 静态终态 | `static-long.svg` | 无动画，作为兼容性降级与审稿底稿 |
 
 公众号不会执行外部 JavaScript。主版通过正常的 SVG 文档高度实现手动滚动，不依赖滚动事件监听或脚本注入。
@@ -180,6 +183,22 @@ output/
   },
   "monthly": [],
   "categories": [],
+  "daily": [
+    {"date": "2026-01-02", "sessions": 2, "tokens": 12000}
+  ],
+  "profile": {
+    "name": "你的昵称",
+    "role": "你在做的事",
+    "bio": "一句话介绍",
+    "focus": ["关键词 1", "关键词 2"]
+  },
+  "outlook": {
+    "title": "AI 会继续向前。",
+    "lead": "方向、判断与作品，仍然由人给出。",
+    "points": [
+      {"title": "更深的协作", "text": "从问答到一起把事做完。"}
+    ]
+  },
   "flagship_lines": [],
   "project_atlas": {}
 }
@@ -188,6 +207,10 @@ output/
 完整 JSON Schema：[`year-snapshot.schema.json`](ai-year-review-svg/references/year-snapshot.schema.json)。
 
 旧字段 `codex_turn_runtime_hours` 仍可读取；新数据统一使用 `agent_turn_runtime_hours`。
+
+`daily` 是可选字段：可由聚合器从带 `tokens` 的记录自动生成，也可直接写入快照。只有当一年内每个有记录的日期都带 `tokens` 时，热力页才启用 4 级 token 深浅；否则整张图退化为“有记录 / 无记录”二元显示。缺少 `daily` 时仍会生成空白年历，但不会估算每日数据。
+
+`profile` 与 `outlook` 都是可选字段。没有 `profile`（或 `"enabled": false`）时不会生成个人介绍页；没有 `outlook` 时使用内置的展望文案。最后页会自动写出下一年的“`YYYY` 见。”。
 
 ## 隐私与展示边界
 
