@@ -81,6 +81,11 @@ def validate_svg(path: Path, target_kb: int) -> dict:
                 errors.append("Image must use an embedded data:image URI")
 
     errors = sorted(set(errors))
+    if path.name.startswith("wechat-") and image_count:
+        errors.append(
+            f"WeChat vector artifact must not contain <image>; found {image_count}"
+        )
+        errors = sorted(set(errors))
     size_kb = round(path.stat().st_size / 1024, 1)
     if size_kb > target_kb:
         errors.append(f"SVG size {size_kb} KB exceeds target {target_kb} KB")
@@ -114,7 +119,15 @@ def main() -> None:
     elif (root / "long.svg").exists():
         paths = [
             path
-            for name in ("long.svg", "timeline-long.svg", "static-long.svg")
+            for name in (
+                "long.svg",
+                "timeline-long.svg",
+                "static-long.svg",
+                "wechat-auto-slideshow.svg",
+                "wechat-growing.svg",
+                "wechat-grow-canvas.svg",
+                "wechat-growing-long.svg",
+            )
             if (path := root / name).exists()
         ]
     else:
@@ -122,6 +135,10 @@ def main() -> None:
             sorted(root.glob("*/long.svg"))
             + sorted(root.glob("*/timeline-long.svg"))
             + sorted(root.glob("*/static-long.svg"))
+            + sorted(root.glob("*/wechat-auto-slideshow.svg"))
+            + sorted(root.glob("*/wechat-growing.svg"))
+            + sorted(root.glob("*/wechat-grow-canvas.svg"))
+            + sorted(root.glob("*/wechat-growing-long.svg"))
         )
     if not paths:
         raise SystemExit(f"No generated SVG found under {root}")

@@ -1,6 +1,6 @@
 # AI Summary SVG
 
-**把你在任意 AI Agent 上过去一年的项目记录，一句直出成可手动滚动的微信公众号动态 SVG 长图。**
+**把你在任意 AI Agent 上过去一年的项目记录，一句直出成会自动向下长高的微信公众号动态 SVG 长图。**
 
 [![MIT License](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/)
@@ -17,12 +17,12 @@ AI Summary SVG（`ai-summary-svg`）是一套 Agent 中立的开源 Skill。它�
 ## 为什么是它
 
 - **先选风格再定稿**：一次生成 8 套模板；用户已指定风格就直接定稿，没指定时看完全部 8 套挑一套，再把选中的方案复制到 `final/`。
-- **手动滚动优先**：主版 10–11 屏始终存在，打开即可下滑阅读；装饰动画持续运行，但不再用计时器挡住下一屏。
+- **公众号自动增长为默认**：首屏只显示第一屏，每 6 秒向下长高一屏，60 秒展开到 11 屏并保持完整长图；同时输出手动滚动、定时叙事和静态终态备份。
 - **可选个人页**：快照包含 `profile` 时，封面之后会生成一页个人介绍；没有提供就跳过，不编造姓名与身份。
 - **AI 展望收尾**：每套最后都有一页对 AI 的展望，并自动写出下一年的“`YYYY` 见。”；可用 `outlook` 覆盖标题、要点与结语。
 - **逐日活跃热力**：每套模板都包含一整页两段式年度日历矩阵；有记录即点亮，每日 Token 完整时按消耗深浅分档，缺失时只区分有无记录，不伪造深浅。活跃日数字滚动，格子按批次点亮，并带主题专属的扫光或针/叶引导。
 - **反卡片堆叠**：月度页改为编号式月份索引，核心项目页是沿流线错位的票据卡，工具页是带连接线的三步工作流；不同主题沿用各自字体、色块与材质，不再把同一套卡片样式套到所有风格。
-- **仍然带动画**：定时叙事版按主题使用不同的页面转场（光带、书签、落叶、百叶、双版错位、红针等），并加入逐字显影、弹性落位、错拍入场与过冲回弹；每套模板配多组透明贴纸分散在多屏，手动滚动版保留循环微光与浮动装饰，另有静态终态。
+- **仍然带动画**：8 套模板各有专属整页转场（XDR 光带、瑞士网格书签、拼贴纸带、杏色撕纸/落叶、字形切片、十二片百叶、粉蓝双版、红针刻度），并加入页内内容微动效、逐字显影、弹性落位和循环微光；每套模板配多组透明贴纸分散在多屏，自动增长版全部转成纯矢量路径。
 - **Agent 无关**：`agent.name` 是总结对象，`agent.invoked_in` 是当前调用平台，模板自动替换名称与年份。
 - **事实驱动**：数字来自原始记录或确定性聚合，不把缺失值编成“完整统计”。
 - **隐私先行**：支持隐藏项目、仅展示项目、别名和指标区间；默认清除邮箱、手机号、密钥与长令牌。
@@ -78,7 +78,7 @@ python3 ai-summary-svg/scripts/render_year.py \
   --gallery
 ```
 
-打开 `path/to/output/final/preview.html` 查看 390px 手动滚动版。把 `path/to/output/final/article.html` 的内容粘贴到微信公众号编辑器即可继续排版。
+打开 `path/to/output/final/wechat-growing-preview.html` 查看 390px 公众号自动增长默认版：首屏一屏，每 6 秒向下长高一屏，约 60 秒到达 11 屏并在 66 秒后保持完整长图。`path/to/output/final/preview.html` 保留为手动滚动备份；把 `final/wechat-growing-article.html` 的内容粘贴到微信公众号编辑器即可继续排版。
 
 ### 3. 校验
 
@@ -110,7 +110,7 @@ python3 ai-summary-svg/scripts/validate_svg.py path/to/output
 2. 读取用户授权的记录；缺失时要求导出文件或最小事实清单。
 3. 默认执行敏感项目保护，用户可一次补充隐藏或区间展示规则。
 4. 确定性聚合为 `year_snapshot.json`。
-5. 渲染 8 套模板、手动滚动主版、定时叙事版与静态版。
+5. 渲染 8 套模板，并为每套自动生成公众号自动增长版、手动滚动版、定时叙事版与静态版。
 6. 校验并交付 `final/`、完整风格库和本地画廊。
 
 完整 Agent 指令见 [`ai-summary-svg/SKILL.md`](ai-summary-svg/SKILL.md)。
@@ -139,10 +139,14 @@ python3 ai-summary-svg/scripts/validate_svg.py path/to/output
 ```text
 output/
 ├── final/                    # 可直接进入发布流程的推荐方案
-│   ├── preview.html          # 390px 手动滚动预览
-│   ├── article.html          # 复制到公众号的 HTML
-│   ├── long.svg              # 手动滚动主版：10–11 屏始终存在
-│   ├── timeline-preview.html # 可选定时叙事预览
+│   ├── wechat-growing-preview.html # 390px 自动增长默认版
+│   ├── wechat-growing-article.html # 复制到公众号的自动增长 HTML
+│   ├── wechat-growing.svg          # 纯矢量 10–11 屏长图
+│   ├── wechat-grow-canvas.svg      # 透明宽度动画画布
+│   ├── preview.html                # 390px 手动滚动备份
+│   ├── article.html
+│   ├── long.svg
+│   ├── timeline-preview.html       # 定时叙事 / 开发核对
 │   ├── timeline-article.html
 │   ├── timeline-long.svg
 │   ├── static-long.svg
@@ -156,11 +160,12 @@ output/
 
 | 模式 | 文件 | 行为 |
 |---|---|---|
-| 手动滚动主版 | `long.svg` / `article.html` | 10–11 屏从一开始就处于最终可读状态；每屏保留不遮挡正文的 SMIL 装饰循环 |
+| 公众号自动增长版（默认） | `wechat-growing.svg` + `wechat-grow-canvas.svg` / `wechat-growing-article.html` | 11 屏约 66 秒：首屏 1 屏起，透明画布宽度从 `100%` 每 6 秒增加 `100%`，60s 达到 `1100%`，66s 后保持完整长图；不回缩、不循环，正文随文档流下移 |
+| 手动滚动备份 | `long.svg` / `article.html` | 10–11 屏从一开始就处于最终可读状态；每屏保留不遮挡正文的 SMIL 装饰循环 |
 | 定时叙事版 | `timeline-long.svg` / `timeline-article.html` | 约 57–63 秒逐屏展开：零高容器内的长 SVG 由定时画布按宽度分段撑开，场景内再分批入场（月份索引逐条落位、票据缩放错拍、工作流节点连线、年历逐批点亮与数字滚动），不是整页统一上滑 |
 | 静态终态 | `static-long.svg` | 无动画，作为兼容性降级与审稿底稿 |
 
-公众号不会执行外部 JavaScript。主版通过正常的 SVG 文档高度实现手动滚动，不依赖滚动事件监听或脚本注入。
+公众号不会执行外部 JavaScript。自动增长版通过“零高、可溢出内层 + 透明宽度画布撑高外层”实现真实文档流增长，不依赖根 `height`/`viewBox` 动画、滚动监听或脚本注入；手动滚动版作为兼容备份保留。
 
 ## 数据格式
 
@@ -234,10 +239,10 @@ python3 ai-summary-svg/scripts/render_year.py \
 
 ## 公众号兼容
 
-- 正文 SVG 禁止 `id`、脚本、`<style>`、渐变、滤镜、`mask`、`clipPath` 与 `pattern`。
-- 动画只使用 `opacity`、`transform`、`stroke-dashoffset`、`width`、`height`、`y`。
-- 图片全部内嵌为 `data:image`，不依赖外链。
-- 动态正文目标 `<640 KB`。
+- 正文 SVG 禁止 `id`、脚本、`<style>`、渐变、滤镜、`mask`、`clipPath`、`pattern` 与外部资源。
+- 动画只使用 `opacity`、`transform`、`stroke-dashoffset`、`width`、`height`、`y`；自动增长版不在根 `height`/`viewBox` 上做动画。
+- 手动滚动与定时叙事版可内嵌 `data:image` 素材；自动增长版会自动把 `<image>` 替换为 `assets/wechat-vectors.json` 里的纯矢量路径组（运行时只依赖标准库）。维护素材时用 `scripts/build_vector_assets.py`（现有 Pillow + vtracer 开发环境）重建清单。
+- 动态正文目标 `≤640 KB`；当前 8 套自动增长版约 255–424 KB。
 - 不使用自定义字体，按 390px 手机宽度做排版审计。
 - 未提供公众号凭据时不会声称已发布；提交前仍需在手机微信中真机试播。
 
@@ -254,6 +259,11 @@ python3 ai-summary-svg/scripts/render_year.py \
 │   │   ├── snapshot.py
 │   │   ├── render_year.py
 │   │   ├── render_year_v2.py
+│   │   ├── build_wechat_growing.py
+│   │   ├── build_wechat_slideshow.py
+│   │   ├── build_vector_assets.py
+│   │   ├── vectorize_wechat_assets.py
+│   │   ├── sanitize_wechat_svg.py
 │   │   ├── renderer_core.py
 │   │   └── validate_svg.py
 │   ├── references/
@@ -278,12 +288,19 @@ python3 ai-summary-svg/scripts/render_year.py \
 python3 ai-summary-svg/scripts/validate_svg.py examples/demo-agent-2026/style-library
 ```
 
+修改位图素材后，若要让 `wechat-growing` 继续输出纯矢量版本，先重建矢量清单，再跑测试：
+
+```bash
+python3 ai-summary-svg/scripts/build_vector_assets.py --quality compact --max-dim 420
+python3 -m unittest discover -s ai-summary-svg/tests
+```
+
 验证重点：
 
 - 任意 Agent 名称与年份不残留示例 `CODEX`。
 - 1–12 个月的数据都能进入月度图。
 - 8 套模板在 390px 下无横向溢出。
-- 手动滚动主版不包含定时撑高画布。
+- `wechat-growing-preview.html` 约 60s 从 1 屏长高到 11 屏、66s 后保持；手动滚动备份不包含定时撑高画布。
 - 隐藏、别名与区间项目不泄漏到 SVG、HTML 或 `manifest.json`。
 
 ## 贡献

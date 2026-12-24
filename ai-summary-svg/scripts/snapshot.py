@@ -490,54 +490,59 @@ def aggregate_records(
         "surface": metadata.get("surface", ""),
         "source": metadata.get("source") or "user-provided session records",
     }
-    return normalize_snapshot(
-        {
-            "schema_version": 2,
-            "title": title or f"{year_text} {agent_name} 年度项目总结",
-            "subtitle": f"{sessions_total} 次协作与 {workspaces} 个工作现场",
-            "as_of": last.isoformat(),
-            "year": year_text,
-            "range": {
-                "first_session": first.isoformat(),
-                "last_session": last.isoformat(),
-                "calendar_days": calendar_days,
-                "year": int(year_text) if year_text.isdigit() else year_text,
-            },
-            "agent": agent,
-            "totals": {
-                "valid_top_level_sessions": sessions_total,
-                "normalized_workspaces": workspaces,
-                "raw_working_directories": len({item["workspace_dir"] for item in records}),
-                "workspaces_with_at_least_3_sessions": sum(
-                    1 for rows in project_rows.values() if len(rows) >= 3
-                ),
-                "active_days": len(dates),
-                "agent_turn_runtime_hours": round(
-                    sum(item["duration_hours"] for item in records), 1
-                ),
-                "valid_completed_turns_excluding_imported_outlier": sum(
-                    item["turns"] for item in records
-                ),
-                "own_or_collaborative_git_repositories": len(
-                    {
-                        str(item.get("repository") or item["project"])
-                        for item in records
-                        if item.get("is_git_repo") is True or item.get("repository")
-                    }
-                ),
-            },
-            "monthly": monthly,
-            "categories": categories,
-            "daily": daily,
-            "flagship_lines": flagship,
-            "project_atlas": project_atlas,
-            "source_audit": {
-                "input_records": len(raw_records),
-                "used_records": len(records),
-                "skipped_records": skipped,
-                "coverage": "records supplied by the host platform or user export",
-            },
+    snapshot = {
+        "schema_version": 2,
+        "title": title or f"{year_text} {agent_name} 年度项目总结",
+        "subtitle": f"{sessions_total} 次协作与 {workspaces} 个工作现场",
+        "as_of": last.isoformat(),
+        "year": year_text,
+        "range": {
+            "first_session": first.isoformat(),
+            "last_session": last.isoformat(),
+            "calendar_days": calendar_days,
+            "year": int(year_text) if year_text.isdigit() else year_text,
         },
+        "agent": agent,
+        "totals": {
+            "valid_top_level_sessions": sessions_total,
+            "normalized_workspaces": workspaces,
+            "raw_working_directories": len({item["workspace_dir"] for item in records}),
+            "workspaces_with_at_least_3_sessions": sum(
+                1 for rows in project_rows.values() if len(rows) >= 3
+            ),
+            "active_days": len(dates),
+            "agent_turn_runtime_hours": round(
+                sum(item["duration_hours"] for item in records), 1
+            ),
+            "valid_completed_turns_excluding_imported_outlier": sum(
+                item["turns"] for item in records
+            ),
+            "own_or_collaborative_git_repositories": len(
+                {
+                    str(item.get("repository") or item["project"])
+                    for item in records
+                    if item.get("is_git_repo") is True or item.get("repository")
+                }
+            ),
+        },
+        "monthly": monthly,
+        "categories": categories,
+        "daily": daily,
+        "flagship_lines": flagship,
+        "project_atlas": project_atlas,
+        "source_audit": {
+            "input_records": len(raw_records),
+            "used_records": len(records),
+            "skipped_records": skipped,
+            "coverage": "records supplied by the host platform or user export",
+        },
+    }
+    if isinstance(payload, dict):
+        for key in ("profile", "outlook", "project_visibility"):
+            if key in payload:
+                snapshot[key] = copy.deepcopy(payload[key])
+    return normalize_snapshot(
+        snapshot,
         agent_override=agent_name,
         year_override=year_text,
     )

@@ -12,6 +12,8 @@
 | `mask` | 用别名和区间替代项目；优先级高于 `show` |
 | `auto_mask_sensitive` | 默认开启；识别客户、内部、未发布、NDA、公司主体等信号 |
 | `sensitive_action` | 自动识别后的动作：`mask`（默认）或 `hide` |
+| `display_replacements` | 展示名改写映射，例如 `{"旧展示名": "新展示名"}`；不改变原始记录键 |
+| `project_atlas_overrides` | 按索引分组覆盖展示槽位，例如 `{"产品与应用": ["项目甲", "项目乙", "…"]}`；用于确定性重排或替换槽位 |
 
 `show / only_show / hide` 支持精确名称、子串，以及 `*` 前缀/后缀。`mask` 的每项可写字符串或对象：
 
@@ -29,6 +31,8 @@
 ```
 
 未写 `sessions_range` / `hours_range` 时，会按真实数值生成较宽的阶梯区间，不显示精确值。
+
+`display_replacements` 只改写公开稿中的展示名，不修改原始会话记录或项目路径。`project_atlas_overrides` 在 hide / mask 规则之后应用，列出的项目仍会经过隐藏与脱敏判断；它适合需要固定“产品索引”八个槽位、且不希望重聚合后顺序回退的场景。两个字段都可直接写进年度快照的 `project_visibility`，也会随 `aggregate_records.py --visibility` 一并落盘。
 
 ## 默认自动保护
 

@@ -588,11 +588,32 @@ def apply_project_visibility(raw_data: dict, policy: dict | None = None) -> dict
     auto_mask = policy.get("auto_mask_sensitive", True)
     sensitive_action = policy.get("sensitive_action", "mask")
     stats = policy.get("project_stats", {}) or raw_data.get("project_stats", {}) or {}
+    display_replacements = policy.get("display_replacements", {}) or {}
+    if isinstance(display_replacements, list):
+        parsed_replacements = {}
+        for item in display_replacements:
+            if not isinstance(item, dict):
+                continue
+            old_name = item.get("from") or item.get("old") or item.get("match")
+            new_name = item.get("to") or item.get("new") or item.get("name")
+            if old_name and new_name:
+                parsed_replacements[str(old_name)] = str(new_name)
+        display_replacements = parsed_replacements
+    replacement_lookup = {
+        normalized_project_name(str(old_name)): scrub_sensitive_text(str(new_name))
+        for old_name, new_name in display_replacements.items()
+        if str(old_name).strip() and str(new_name).strip()
+    }
+    atlas_overrides = policy.get("project_atlas_overrides", {}) or {}
 
     decisions = {}
     masked_count = 0
     hidden_count = 0
     alias_index = 0
+
+    def display_label(name: str) -> str:
+        clean_name = scrub_sensitive_text(str(name))
+        return replacement_lookup.get(normalized_project_name(clean_name), clean_name)
 
     def decide(name: str, summary: str) -> dict:
         nonlocal alias_index, masked_count, hidden_count
@@ -661,7 +682,7 @@ def apply_project_visibility(raw_data: dict, policy: dict | None = None) -> dict
             clean["summary"] = scrub_sensitive_text(rule.get("summary") or "部分项目信息已隐藏")
             clean["period"] = scrub_sensitive_text(rule.get("period") or "…")
         else:
-            clean["name"] = scrub_sensitive_text(name)
+            clean["name"] = display_label(name)
             clean["_display_name"] = clean["name"]
             clean["summary"] = scrub_sensitive_text(summary)
             clean["period"] = scrub_sensitive_text(item.get("period", ""))
@@ -692,16 +713,60 @@ def apply_project_visibility(raw_data: dict, policy: dict | None = None) -> dict
                 else:
                     clean_group.append(alias)
             else:
-                clean_group.append(scrub_sensitive_text(name))
+                clean_group.append(display_label(name))
         clean_atlas[group] = clean_group
         atlas_counts[group] = {"original": len(names), "visible": len(clean_group)}
+
+    if isinstance(atlas_overrides, dict):
+        for group, override_names in atlas_overrides.items():
+            if not isinstance(override_names, list):
+                continue
+            clean_group = []
+            for raw_name in override_names:
+                if not isinstance(raw_name, str) or not raw_name.strip():
+                    continue
+                if raw_name.strip() == "…":
+                    if "…" not in clean_group:
+                        clean_group.append("…")
+                    continue
+                stat = stats.get(raw_name, {}) or stats.get(display_label(raw_name), {})
+                summary = stat.get("summary", "") if isinstance(stat, dict) else ""
+                decision = decide(raw_name, summary)
+                if decision["action"] == "hide":
+                    continue
+                if decision["action"] == "mask":
+                    alias = scrub_sensitive_text(decision["alias"])
+                    if alias not in clean_group:
+                        clean_group.append(alias)
+                else:
+                    shown = display_label(raw_name)
+                    if shown not in clean_group:
+                        clean_group.append(shown)
+            clean_atlas[group] = clean_group
+            atlas_counts[group] = {
+                "original": max(len(source_atlas.get(group, [])), len(clean_group)),
+                "visible": len(clean_group),
+                "overridden": True,
+            }
+
     data["project_atlas"] = clean_atlas
+    if isinstance(data.get("project_stats"), list):
+        for item in data["project_stats"]:
+            if isinstance(item, dict) and item.get("name"):
+                item["name"] = display_label(item["name"])
+    elif isinstance(data.get("project_stats"), dict):
+        data["project_stats"] = {
+            display_label(name): value
+            for name, value in data["project_stats"].items()
+        }
     data["_visibility"] = {
         "masked_count": masked_count,
         "hidden_count": hidden_count,
         "has_restricted": bool(masked_count or hidden_count),
         "auto_mask_sensitive": auto_mask,
         "atlas_counts": atlas_counts,
+        "display_replacements": len(replacement_lookup),
+        "atlas_overrides": sorted(atlas_overrides) if isinstance(atlas_overrides, dict) else [],
     }
     return data
 
