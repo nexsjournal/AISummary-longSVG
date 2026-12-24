@@ -699,9 +699,14 @@ def localize_snapshot_copy(svg: str, data: dict, theme: str | None = None) -> st
             if theme == "kern-type" and estimated > 560:
                 opening = re.sub(r'x="[0-9.]+"', 'x="64"', opening, count=1)
                 opening = opening.replace('text-anchor="middle"', 'text-anchor="start"')
-            if font_size and estimated > (560 if theme == "kern-type" else max_width):
-                opening = opening[:-1] + (
-                    f' textLength="{fmt(max_width)}" lengthAdjust="spacingAndGlyphs">'
+            limit = 560 if theme == "kern-type" else max_width
+            if font_size and estimated > limit:
+                x_match = re.search(r'x="([0-9.]+)"', opening)
+                anchor_x = float(x_match.group(1)) if x_match else 0.0
+                scale_x = limit / estimated
+                return (
+                    f'<g transform="translate({fmt(anchor_x)} 0) scale({fmt(scale_x)} 1) '
+                    f'translate({fmt(-anchor_x)} 0)">{opening}{html.escape(value, quote=False)}{closing}</g>'
                 )
         return f"{opening}{html.escape(value, quote=False)}{closing}"
 
@@ -722,9 +727,10 @@ def section_tab(value: str, x: float, y: float, color: str, font=MONO, size=20, 
 
 
 def xdr_heading(p: dict, eyebrow: str, title: str, subtitle: str, base: float, static: bool):
+    title_text, title_size = fit_text(title, 86, 948, 56)
     return (
         fade(section_tab(eyebrow, 540, 104, p["muted"], MONO, 20, "middle"), base + 0.08, 0.55, static)
-        + rise(text(540, 230, title, 86, p["ink"], 700, "middle", SANS, -2), base + 0.16, 0.78, static, 0, 36)
+        + rise(text(540, 230, title_text, title_size, p["ink"], 700, "middle", SANS, -2), base + 0.16, 0.78, static, 0, 36)
         + fade(text(540, 292, subtitle, 27, p["muted"], 400, "middle", SANS), base + 0.38, 0.58, static)
     )
 
@@ -777,10 +783,10 @@ def draw_xdr_screen(screen: int, data: dict, static: bool) -> str:
         return draw_activity_page("xdr-noir", data, static)
 
     if screen == 0:
-        parts.append(fade(section_tab("CODEX  /  YEAR IN DISPLAY", 64, 86, p["muted"], MONO, 20), 0.08, 0.55, static))
+        parts.append(fade(section_tab("YEAR IN DISPLAY / 年度记录", 64, 86, p["muted"], MONO, 20), 0.08, 0.55, static))
         parts.append(fade(section_tab("2026", 1016, 86, p["muted"], MONO, 20, "end"), 0.14, 0.55, static))
-        parts.append(letter_stagger("把一年，显示出来。", 540, 292, 94, p["ink"], 700, "middle", SANS, -4, 0.36, 0.055, 0.4, static))
-        parts.append(fade(text(540, 356, "极亮的高光，极深的留白。所有数字都来自本地记录。", 27, p["muted"], 400, "middle"), 0.48, 0.64, static))
+        parts.append(letter_stagger("一年记录，逐项亮起。", 540, 292, 94, p["ink"], 700, "middle", SANS, -4, 0.36, 0.055, 0.4, static))
+        parts.append(fade(text(540, 356, "所有数字，都来自本地记录，不做估算。", 27, p["muted"], 400, "middle"), 0.48, 0.64, static))
         parts.append(xdr_display_object(p, 64, 420, 952, 0.56, static))
         metrics = [
             (str(totals["valid_top_level_sessions"]), "次协作"),
@@ -788,12 +794,16 @@ def draw_xdr_screen(screen: int, data: dict, static: bool) -> str:
             (str(totals["normalized_workspaces"]), "个工作现场"),
             (str(round(totals["codex_turn_runtime_hours"])), "小时运行"),
         ]
+        for index in range(1, 4):
+            divider_x = 64 + index * 238
+            parts.append(fade(line(divider_x, 1456, divider_x, 1592, 1.1 + index * 0.05, static, p["line"], 1.5, opacity=0.9), 1.1 + index * 0.05, 0.55, static))
         for index, (value, label) in enumerate(metrics):
-            x = 108 + index * 224
-            parts.append(fade(text(x, 1484, value, 55, p["ink"], 700, "middle", SANS, -2), 1.16 + index * 0.08, 0.55, static))
-            parts.append(fade(text(x, 1526, label, 20, p["muted"], 500, "middle"), 1.24 + index * 0.08, 0.5, static))
-        parts.append(cutout_image("cutouts/xdr-ribbon.png", 320, 1086, 700, 349, 0.94, static, motion="zoom", opacity=0.55))
-        parts.append(cutout_image("cutouts/xdr-prism.png", 866, 1454, 132, 134, 1.18, static, rotate=-8, settle=True, opacity=0.92))
+            x = 183 + index * 238
+            value_size = 78 if len(value) <= 3 else 66
+            parts.append(fade(text(x, 1536, value, value_size, p["ink"], 700, "middle", SANS, -3), 1.16 + index * 0.08, 0.55, static))
+            parts.append(fade(text(x, 1584, label, 24, p["ink2"], 500, "middle", SANS), 1.24 + index * 0.08, 0.5, static))
+        parts.append(cutout_image("cutouts/xdr-ribbon.png", 320, 1060, 700, 338, 0.94, static, motion="zoom", opacity=0.55))
+        parts.append(cutout_image("cutouts/xdr-prism.png", 948, 1310, 104, 106, 1.18, static, rotate=-8, settle=True, opacity=0.92))
         parts.append(fade(text(540, 1802, "向下看，细节还有更多。", 24, p["muted"], 500, "middle"), 1.52, 0.58, static))
         return "".join(parts)
 
@@ -992,10 +1002,11 @@ def orvane_background(p: dict, screen: int):
 
 
 def orvane_heading(p: dict, index: str, title: str, subtitle: str, base: float, static: bool):
+    title_text, title_size = fit_text(title, 92, 952, 58)
     return (
         fade(text(64, 96, f"FIG. {index}  /  SPECIMEN", 22, p["ink"], 700, "start", MONO, 1.5), base + 0.08, 0.54, static)
         + line(64, 126, 1016, 126, base + 0.12, static, p["ink"], 2)
-        + rise(text(60, 258, title, 92, p["ink"], 700, "start", SANS, -3), base + 0.18, 0.8, static, 0, 38)
+        + rise(text(60, 258, title_text, title_size, p["ink"], 700, "start", SANS, -3), base + 0.18, 0.8, static, 0, 38)
         + fade(text(66, 320, subtitle, 28, p["muted"], 400, "start", SANS), base + 0.4, 0.56, static)
     )
 
@@ -1665,11 +1676,13 @@ def parasol_background(p: dict, screen: int, base: float, static: bool):
 
 
 def parasol_header(p: dict, title: str, subtitle: str, base: float, static: bool, x=64, y=76, w=952):
+    title_text, title_size = fit_text(title, 68, w - 68, 44)
+    subtitle_size = fit_size(subtitle, 26, w - 68, 18)
     return (
         rise(f'<rect x="{x}" y="{y}" width="{w}" height="270" rx="20" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.12, 0.72, static, 0, 34)
         + fade(text(x + 34, y + 54, "FIELD NOTES / 2026", 20, p["accent4"], 700, "start", MONO, 1.4), base + 0.28, 0.48, static)
-        + rise(text(x + 30, y + 142, title, 68, p["ink"], 700, "start", SERIF, -2), base + 0.34, 0.78, static, 0, 32)
-        + fade(text(x + 34, y + 204, subtitle, 26, p["ink2"], 400, "start", SERIF), base + 0.54, 0.52, static)
+        + rise(text(x + 30, y + 142, title_text, title_size, p["ink"], 700, "start", SERIF, -2), base + 0.34, 0.78, static, 0, 32)
+        + fade(text(x + 34, y + 204, subtitle, subtitle_size, p["ink2"], 400, "start", SERIF), base + 0.54, 0.52, static)
     )
 
 
@@ -1772,7 +1785,7 @@ def draw_parasol_screen(screen: int, data: dict, static: bool) -> str:
         parts.append(rise(f'<rect x="64" y="832" width="952" height="660" rx="18" fill="{p["panel2"]}" stroke="{p["line"]}" stroke-width="2"/>', base + 0.6, 0.72, static, 0, 34))
         max_sessions = categories[0]["sessions"]
         for index, item in enumerate(categories[:5]):
-            y = 900 + index * 140
+            y = 892 + index * 112
             color = p["accent"] if index < 3 else p["ink2"]
             parts.append(fade(text(104, y, item["name"], 30, p["ink"], 600, "start", SERIF), base + 0.76 + index * 0.055, 0.42, static))
             parts.append(fade(text(976, y, str(item["sessions"]), 28, color, 700, "end", MONO), base + 0.8 + index * 0.055, 0.42, static))
@@ -2572,11 +2585,12 @@ def dial_arc_points(cx: float, cy: float, radius: float, start: float = 192, end
 
 
 def dial_header(p: dict, index: int, title: str, subtitle: str, base: float, static: bool):
+    title_text, title_size = fit_text(title, 74, 948, 48)
     return (
         fade(text(64, 92, f"{index:02d} / DIAL INDEX", 20, p["muted"], 700, "start", MONO, 1.4), base + 0.06, 0.46, static)
         + fade(text(1016, 92, "CODEX 2026", 20, p["muted"], 700, "end", MONO, 1.4), base + 0.1, 0.46, static)
-        + rise(text(62, 258, title, 74, p["ink"], 700, "start", SANS, -3), base + 0.18, 0.74, static, 0, 34)
-        + fade(text(66, 318, subtitle, 27, p["muted"], 400), base + 0.38, 0.52, static)
+        + rise(text(62, 258, title_text, title_size, p["ink"], 700, "start", SANS, -3), base + 0.18, 0.74, static, 0, 34)
+        + fade(text(66, 318, subtitle, fit_size(subtitle, 27, 948, 18), p["muted"], 400), base + 0.38, 0.52, static)
     )
 
 
@@ -2899,6 +2913,7 @@ def activity_calendar(data: dict) -> dict:
     return {
         "year": year,
         "total_days": total_days,
+        "week_start": week_start,
         "active": active,
         "active_days": len(active),
         "token_mode": token_mode,
@@ -3003,6 +3018,46 @@ def heat_legend(
     return fade("".join(parts), begin + 1.08, 0.5, static)
 
 
+def count_up_text(
+    value: str,
+    x: float,
+    y: float,
+    size: float,
+    color: str,
+    begin: float,
+    *,
+    font=SANS,
+    weight=700,
+    anchor="start",
+    spacing: float = 0,
+    steps: int = 4,
+    step_delay: float = 0.18,
+) -> str:
+    final = int(value)
+    frames = [0]
+    for index in range(1, steps - 1):
+        frames.append(round(final * index / (steps - 1)))
+    frames.append(final)
+    frames = list(dict.fromkeys(frames))
+    parts = []
+    for index, frame in enumerate(frames[:-1]):
+        frame_begin = begin + index * step_delay
+        parts.append(
+            f'<g opacity="0">'
+            f'{text(x, y, str(frame), size, color, weight, anchor, font, spacing)}'
+            f'<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.18;0.74;1" '
+            f'begin="{fmt(frame_begin)}s" dur="{fmt(step_delay + 0.18)}s" fill="freeze" '
+            'calcMode="spline" keySplines="0.2 0.7 0.2 1;0.2 0.7 0.2 1;0.2 0.7 0.2 1"/></g>'
+        )
+    final_begin = begin + (len(frames) - 1) * step_delay
+    parts.append(
+        f'<g opacity="0">'
+        f'{text(x, y, str(frames[-1]), size, color, weight, anchor, font, spacing)}'
+        f'<animate attributeName="opacity" values="0;1" begin="{fmt(final_begin)}s" dur="0.34s" fill="freeze" {EASE}/></g>'
+    )
+    return "".join(parts)
+
+
 def activity_stats(
     cal: dict,
     *,
@@ -3035,16 +3090,30 @@ def activity_stats(
     for index, (value, unit, label) in enumerate(metrics):
         x = xs[index]
         size = value_size if len(value) <= 3 else round(value_size * 0.72)
-        parts.append(
-            rise(
-                text(x, 522, value, size, ink, 700, "start", font, -2 if size >= 60 else 0),
-                begin + 0.42 + index * 0.07,
-                0.6,
-                static,
-                0,
-                26,
+        if index == 0 and not static and value.isdigit() and int(value) > 0:
+            parts.append(
+                count_up_text(
+                    value,
+                    x,
+                    522,
+                    size,
+                    ink,
+                    begin + 0.42,
+                    font=font,
+                    spacing=-2 if size >= 60 else 0,
+                )
             )
-        )
+        else:
+            parts.append(
+                rise(
+                    text(x, 522, value, size, ink, 700, "start", font, -2 if size >= 60 else 0),
+                    begin + 0.42 + index * 0.07,
+                    0.6,
+                    static,
+                    0,
+                    26,
+                )
+            )
         if unit:
             unit_x = x + _estimated_text_width(value, size) + 10
             parts.append(fade(text(unit_x, 516, unit, 22, accent, 700, "start", MONO), begin + 0.5 + index * 0.07, 0.46, static))
@@ -3101,7 +3170,7 @@ def activity_card(
     return "".join(parts)
 
 
-def draw_activity_page(theme: str, data: dict, static: bool) -> str:
+def _draw_activity_page_legacy(theme: str, data: dict, static: bool) -> str:
     p = palette(theme, 7)
     base = 7 * SCREEN_SECONDS
     cal = activity_calendar(data)
@@ -3589,6 +3658,797 @@ def draw_activity_page(theme: str, data: dict, static: bool) -> str:
         return "".join(parts)
 
     raise ValueError(f"Unknown theme for activity page: {theme}")
+
+
+def shared_page_copy(page: str, theme: str, data: dict) -> dict:
+    months = data["monthly"]
+    facts = year_facts(data)
+    cal = activity_calendar(data) if page == "activity" else None
+    if page == "rhythm":
+        copy = {
+            "xdr-noir": ("CHRONOLOGY / 月度节奏", "一年，按月份排开。", "每个月一条，按真实会话量排出长度。"),
+            "orvane-swiss": ("", "月份，按序归档。", "每个月一条，标出会话量与活跃日。"),
+            "quad-montage": ("RHYTHM / 月度节奏", "逐月，逐条放映。", month_note(data)),
+            "parasol-passing": ("节奏 / RHYTHM", "", month_note(data)),
+            "kern-type": ("CHRONOLOGY / 月度节奏", "RHYTHM.", f"{month_range_label(data)} / {len(months)} MONTHS"),
+            "shutter-spread": ("CHAPTER 03 / RHYTHM", "Rhythm.", "每个月，都是同一本年刊里的下一页。"),
+            "riso-print": ("MONTHLY INDEX / 月度节奏", "BY MONTH.", "每个月只印一次；长短来自真实会话数。"),
+            "dial-index": ("", "月份，是刻度。", f"{len(months)} 个月的记录，按月落在同一把尺上。"),
+        }[theme]
+        return {"eyebrow": copy[0], "title": copy[1], "subtitle": copy[2], "meta": f"{len(months)} MONTHS"}
+    if page == "projects":
+        copy = {
+            "xdr-noir": ("CORE PROJECTS / 核心项目", "长期回来的项目。", "四个核心项目，按持续投入的会话量排列。"),
+            "orvane-swiss": ("", "主线，持续回来。", "四个项目，按年度记录落成四张错位图版。"),
+            "quad-montage": ("CORE PROJECTS / 核心项目", "四条主线，错拍入场。", "四段持续回来的项目，贴进同一本年度短片。"),
+            "parasol-passing": ("项目 / PROJECTS", "", "四个持续回来的人与事，构成一年的主要路线。"),
+            "kern-type": ("CORE PROJECTS / 核心项目", "PROJECTS.", "FOUR PROJECTS / ONE CONTINUOUS YEAR"),
+            "shutter-spread": ("CHAPTER 05 / PROJECTS", "Projects.", "四个核心项目，错开贴在两张跨页上。"),
+            "riso-print": ("CORE PROJECTS / 核心项目", "ON PRESS.", "四个核心项目，压进同一版纸。"),
+            "dial-index": ("", "继续回来的项目。", "长期回到同一个现场，才形成真正主线。"),
+        }[theme]
+        return {"eyebrow": copy[0], "title": copy[1], "subtitle": copy[2], "meta": "FOUR CUTS"}
+    if page == "tools":
+        copy = {
+            "xdr-noir": ("WORKFLOW / 工具与方法", "方法，分成三步。", "工具、内容与实验，排成一条可复用的工作流。"),
+            "orvane-swiss": ("", "方法，分成三步。", "工具、内容与实验，按类别归档为三组。"),
+            "quad-montage": ("SYSTEM / 工作流", "工作流，分三步。", "三类工具与方法，依次进入下一年的生产线。"),
+            "parasol-passing": ("方法 / METHOD", "", "工具、内容与实验，让系统保持可玩。"),
+            "kern-type": ("WORKFLOW / 工具与方法", "SYSTEM.", "THREE GROUPS / ONE WORKFLOW"),
+            "shutter-spread": ("CHAPTER 07 / METHOD", "Method.", "工具、内容与实验，是年刊背后的工作台。"),
+            "riso-print": ("WORKFLOW / 工具与方法", "THE SYSTEM.", "工具、内容与实验，分三版叠印成一套方法。"),
+            "dial-index": ("", "工具与实验。", "三类工具与方法，排成三步。"),
+        }[theme]
+        return {"eyebrow": copy[0], "title": copy[1], "subtitle": copy[2], "meta": "THREE STEPS"}
+    year = data.get("year") or (data.get("range") or {}).get("year") or ""
+    total_days = cal["total_days"]
+    copy = {
+        "xdr-noir": ("DAILY TRACE / 逐日活跃", "每一天，都有亮度。", f"把 {year} 年的 {total_days} 天铺开。亮起的格子，是留下记录的一天。"),
+        "orvane-swiss": ("", "把一年，摊成日历。", "每一天都是一格；记录过，就留下印子。"),
+        "quad-montage": ("DAILY CUT / 逐日剪辑", "把日子，排成格。", "一年不是一条直线，是一整面被点亮的日历。"),
+        "parasol-passing": ("逐日 / DAILY TRACE", "", "把街上的日子铺开，看看哪些天留下了脚印。"),
+        "kern-type": ("DAILY TRACE / 逐日活跃", "EVERY DAY.", f"记录过的每一天，都亮一次。{year} / {total_days} DAYS"),
+        "shutter-spread": ("CHAPTER 08 / DAILY SPREAD", "一年，摊开成格。", "每一格是一天；翻过、写过，就留下颜色。"),
+        "riso-print": ("DAILY PRESS / 逐日印张", "DAY BY DAY.", "把整年摊平，看记录落在哪些格子里。"),
+        "dial-index": ("", "日子，也有刻度。", "把一年的每一天排上表盘，亮起的是在场证明。"),
+    }[theme]
+    return {"eyebrow": copy[0], "title": copy[1], "subtitle": copy[2], "meta": f"{total_days} DAYS"}
+
+
+def theme_page_shell(theme: str, screen: int, copy: dict, base: float, static: bool) -> tuple[dict, str]:
+    p = palette(theme, screen)
+    parts: list[str] = []
+    if theme == "xdr-noir":
+        parts.append('<rect width="1080" height="1920" fill="#000000"/>')
+        parts.append(xdr_heading(p, copy["eyebrow"], copy["title"], copy["subtitle"], base, static))
+    elif theme == "orvane-swiss":
+        parts.append(orvane_background(p, screen))
+        parts.append(orvane_heading(p, f"{screen + 1:02d}", copy["title"], copy["subtitle"], base, static))
+    elif theme == "quad-montage":
+        ink, sub, orange = p["ink"], p["ink2"], p["accent"]
+        parts.append(f'<rect width="1080" height="1920" fill="{p["bg"]}"/>')
+        parts.append(halftone_dots(902, 96, 4, 7, 14, 2.0, orange, 0.24))
+        parts.append(fade(text(64, 92, copy["eyebrow"], 20, orange, 700, "start", MONO, 1.3), base + 0.08, 0.46, static))
+        parts.append(fade(text(1016, 96, copy["meta"], 18, ink, 700, "end", MONO, 1.2), base + 0.12, 0.46, static))
+        title_text, title_size = fit_text(copy["title"], 108, 948, 66)
+        parts.append(rise(text(50, 264, title_text, title_size, ink, 700, "start", SANS, -5), base + 0.16, 0.78, static, 0, 38))
+        parts.append(fade(text(64, 330, copy["subtitle"], 27, sub, 500), base + 0.36, 0.52, static))
+        if screen == 2:
+            parts.append(rise(f'<rect x="0" y="378" width="1080" height="1252" fill="{orange}"/>', base + 0.42, 0.74, static, 0, 28))
+    elif theme == "parasol-passing":
+        parts.append(parasol_background(p, screen, base, static))
+        parts.append(parasol_header(p, copy["eyebrow"], copy["subtitle"], base, static))
+    elif theme == "kern-type":
+        parts.append(kern_background(p, screen, base, static))
+        parts.append(fade(text(72, 132, copy["eyebrow"], 22, p["accent2"], 700, "start", MONO, 1.4), base + 0.08, 0.46, static))
+        title_text, title_size = fit_text(copy["title"], 132, 1120, 76)
+        parts.append(rise(kern_text(64, 302, title_text, title_size, p["ink"], 800, 0.74, "start", -5), base + 0.16, 0.74, static, 0, 34))
+        parts.append(fade(text(66, 370, copy["subtitle"], fit_size(copy["subtitle"], 26, 660, 18), p["ink2"], 500), base + 0.38, 0.52, static))
+    elif theme == "shutter-spread":
+        parts.append(shutter_background(p, screen, base, static))
+        on_red = screen in (1, 3, 5, 7, 8)
+        fg = p["on_accent"] if on_red else p["ink"]
+        sub = "#FFE0D6" if on_red else p["muted"]
+        title_text, title_size = fit_text(copy["title"], 108, 952, 62)
+        parts.append(fade(text(64, 146, copy["eyebrow"], 20, fg, 700, "start", MONO, 1.4), base + 0.12, 0.46, static))
+        parts.append(rise(text(58, 286, title_text, title_size, fg, 700, "start", SANS, -4), base + 0.18, 0.78, static, 0, 38))
+        parts.append(fade(text(66, 344, copy["subtitle"], 26, sub, 500), base + 0.38, 0.52, static))
+        if screen == 2:
+            parts.append(rise(f'<rect x="0" y="378" width="1080" height="1252" fill="{p["accent"]}"/>', base + 0.44, 0.74, static, 0, 28))
+    elif theme == "riso-print":
+        parts.extend(
+            [
+                f'<rect width="1080" height="1920" fill="{p["bg"]}"/>',
+                halftone_dots(760, 70, 4, 12, 14, 2.0, p["accent"], 0.18),
+                combined_lines([(64, 122, 1016, 122), (64, 1794, 1016, 1794)], p["line"], 2, 0.86),
+                fade(text(64, 84, "TWO-COLOUR PRESS / ANNUAL", 19, p["ink"], 700, "start", MONO, 1.2), base + 0.04, 0.42, static),
+                fade(text(1016, 84, f"EDITION {screen + 1:02d}/09", 19, p["muted"], 700, "end", MONO, 1.2), base + 0.04, 0.42, static),
+                fade(text(64, 156, copy["eyebrow"], 20, p["accent2"], 800, "start", MONO, 1.3), base + 0.08, 0.48, static),
+            ]
+        )
+        title_text, title_size = fit_text(copy["title"], 112, 936, 66)
+        parts.append(rise(riso_text(54, 292, title_text, title_size, p["ink"], p["accent"], p["accent2"], 800, "start", -5, 0.86), base + 0.14, 0.74, static, 0, 36))
+        parts.append(fade(text(64, 354, copy["subtitle"], 27, p["ink2"], 500), base + 0.4, 0.52, static))
+    elif theme == "dial-index":
+        parts.append(f'<rect width="1080" height="1920" fill="{p["bg"]}"/>')
+        parts.append(dial_header(p, screen, copy["title"], copy["subtitle"], base, static))
+        parts.append(cutout_image("cutouts/dial-index.png", 64, 130, 110, 31, base + 0.12, static, motion="fade", opacity=0.9))
+    return p, "".join(parts)
+
+
+def page_footer(theme: str, screen: int, p: dict, left: str, right: str, base: float, static: bool) -> str:
+    color = p["muted"]
+    if theme == "kern-type" and screen in (2, 4, 6, 7):
+        color = p["ink2"]
+    elif theme == "shutter-spread" and screen in (1, 3, 5, 7, 8):
+        color = "#FFE0D6"
+    elif theme == "parasol-passing":
+        color = "#FFF7E8"
+    y = 1800 if theme == "orvane-swiss" else 1834
+    return (
+        fade(text(64, y, left, 17, color, 700, "start", MONO, 1.1), base + 1.36, 0.46, static)
+        + fade(text(1016, y, right, 17, color, 700, "end", MONO, 1.1), base + 1.4, 0.46, static)
+    )
+
+
+SPOTLIGHTS = {
+    "rhythm": {
+        "xdr-noir": ("xdr-lens.png", 912, 1680, 96, 104, 0),
+        "orvane-swiss": ("orvane-ink-strip.png", 64, 1656, 300, 100, -2),
+        "quad-montage": ("quad-check.png", 896, 1650, 128, 142, 6),
+        "parasol-passing": ("parasol-boat.png", 64, 1684, 180, 92, -4),
+        "kern-type": ("kern-ribbon.png", 742, 1632, 280, 144, 4),
+        "shutter-spread": ("shutter-strip.png", 64, 1654, 360, 141, -3),
+        "riso-print": ("riso-arrow.png", 828, 1650, 176, 94, 4),
+        "dial-index": ("dial-face.png", 900, 1648, 130, 132, -3),
+    },
+    "projects": {
+        "xdr-noir": ("xdr-ribbon.png", 330, 1590, 420, 209, 0),
+        "orvane-swiss": ("orvane-ink-strip.png", 64, 1620, 420, 149, -2),
+        "quad-montage": ("quad-scissors.png", 866, 1560, 170, 100, -7),
+        "parasol-passing": ("parasol-stamp.png", 872, 1560, 150, 148, 6),
+        "kern-type": ("kern-ribbon.png", 742, 1590, 280, 144, 4),
+        "shutter-spread": ("shutter-strip.png", 64, 1580, 420, 164, -3),
+        "riso-print": ("riso-checker.png", 64, 1620, 360, 131, -3),
+        "dial-index": ("dial-face.png", 880, 1560, 150, 152, 4),
+    },
+    "tools": {
+        "xdr-noir": ("xdr-lens.png", 900, 1660, 100, 108, 0),
+        "orvane-swiss": ("orvane-ink-strip.png", 64, 1630, 380, 135, -2),
+        "quad-montage": ("quad-check.png", 890, 1630, 136, 150, 6),
+        "parasol-passing": ("parasol-cat.png", 860, 1600, 160, 160, -4),
+        "kern-type": ("kern-strip.png", 760, 1640, 240, 88, -3),
+        "shutter-spread": ("shutter-curl.png", 866, 1600, 136, 156, 10),
+        "riso-print": ("riso-flower.png", 858, 1600, 150, 132, 7),
+        "dial-index": ("dial-gear.png", 864, 1610, 150, 150, -8),
+    },
+    "activity": {
+        "xdr-noir": ("xdr-ribbon.png", 250, 1500, 580, 289, 0),
+        "orvane-swiss": ("orvane-ink-strip.png", 64, 1510, 420, 149, -2),
+        "quad-montage": ("quad-browser.png", 760, 1470, 236, 179, -4),
+        "parasol-passing": ("parasol-stamp.png", 866, 1490, 150, 148, 6),
+        "kern-type": ("kern-coil.png", 64, 1540, 150, 164, 5),
+        "shutter-spread": ("shutter-strip.png", 64, 1510, 400, 156, -3),
+        "riso-print": None,
+        "dial-index": ("dial-face.png", 866, 1480, 150, 152, 4),
+    },
+}
+
+
+def page_spotlight(theme: str, page: str, base: float, static: bool) -> str:
+    entry = SPOTLIGHTS[page][theme]
+    if entry is None:
+        return ""
+    asset, x, y, w, h, rotate = entry
+    return cutout_image(f"cutouts/{asset}", x, y, w, h, base + 1.32, static, rotate=rotate, settle=True, opacity=0.94)
+
+
+def flowing_rule(data: str, color: str, width: float, begin: float, static: bool, *, dash: str = "5 13", opacity: float = 0.8, duration: float = 1.6) -> str:
+    if static:
+        return (
+            f'<path d="{data}" fill="none" stroke="{color}" stroke-width="{fmt(width)}" '
+            f'stroke-dasharray="{dash}" stroke-linecap="round" opacity="{fmt(opacity)}"/>'
+        )
+    period = sum(float(part) for part in dash.split())
+    return (
+        f'<g opacity="0"><animate attributeName="opacity" values="0;{fmt(opacity)}" begin="{fmt(begin)}s" dur="0.5s" fill="freeze" {EASE}/>'
+        f'<path d="{data}" fill="none" stroke="{color}" stroke-width="{fmt(width)}" stroke-dasharray="{dash}" stroke-linecap="round">'
+        f'<animate attributeName="stroke-dashoffset" values="0;-{fmt(period)}" begin="{fmt(begin)}s" dur="{fmt(duration)}s" repeatCount="indefinite"/></path></g>'
+    )
+
+
+def draw_rhythm_page(theme: str, data: dict, static: bool) -> str:
+    base = 2 * SCREEN_SECONDS
+    months = data["monthly"]
+    copy = shared_page_copy("rhythm", theme, data)
+    p, frame = theme_page_shell(theme, 2, copy, base, static)
+    parts = [frame]
+
+    full_months = [item for index, item in enumerate(months) if not month_is_incomplete(months, index)] or months
+    peak = max(full_months, key=lambda item: item["sessions"])
+    peak_index = next((index for index, item in enumerate(months) if item["month"] == peak["month"]), 0)
+    max_sessions = max(1, max(item["sessions"] for item in months))
+
+    if theme == "xdr-noir":
+        rule, rule_w, rule_op = p["line"], 1.2, 0.9
+        track, track_h, bar_radius = "#161619", 14, 7
+        bar, peak_bar, incomplete_bar = p["accent"], p["accent3"], "#3A3A40"
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent3"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 40, 42
+    elif theme == "orvane-swiss":
+        rule, rule_w, rule_op = p["line"], 1.5, 1
+        track, track_h, bar_radius = p["panel"], 10, 0
+        bar, peak_bar, incomplete_bar = p["ink"], p["accent"], p["line"]
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 42, 42
+    elif theme == "quad-montage":
+        rule, rule_w, rule_op = "#B8401E", 1.5, 1
+        track, track_h, bar_radius = "#D6491F", 16, 4
+        bar, peak_bar, incomplete_bar = p["ink"], p["panel2"], "#B8401E"
+        ink, sub, peak_color = p["ink"], p["ink2"], p["ink2"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 42, 42
+    elif theme == "parasol-passing":
+        rule, rule_w, rule_op = p["line"], 1.5, 1
+        track, track_h, bar_radius = p["panel"], 12, 6
+        bar, peak_bar, incomplete_bar = p["accent2"], p["accent"], p["line"]
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent"]
+        num_font, val_font, num_size, val_size = SERIF, SERIF, 40, 40
+    elif theme == "kern-type":
+        rule, rule_w, rule_op = p["line"], 2, 0.9
+        track, track_h, bar_radius = "#1B1B1E", 18, 0
+        bar, peak_bar, incomplete_bar = p["ink"], p["accent2"], "#4A4A46"
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent2"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 40, 42
+    elif theme == "shutter-spread":
+        rule, rule_w, rule_op = "#F7B9A8", 1.5, 0.5
+        track, track_h, bar_radius = "#C63A26", 18, 0
+        bar, peak_bar, incomplete_bar = "#FFC5B8", p["panel2"], "#D8523C"
+        ink, sub, peak_color = p["on_accent"], "#FFE0D6", p["panel2"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 42, 42
+    elif theme == "riso-print":
+        rule, rule_w, rule_op = p["line"], 2, 1
+        track, track_h, bar_radius = p["panel"], 12, 0
+        bar, peak_bar, incomplete_bar = p["accent"], p["ink"], p["line"]
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent2"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 42, 42
+    else:
+        rule, rule_w, rule_op = p["line"], 1.5, 1
+        track, track_h, bar_radius = p["panel"], 10, 5
+        bar, peak_bar, incomplete_bar = p["ink"], p["accent"], p["line"]
+        ink, sub, peak_color = p["ink"], p["muted"], p["accent"]
+        num_font, val_font, num_size, val_size = SANS, SANS, 42, 42
+
+    area_top, area_bottom = (424, 1540) if theme == "kern-type" else (424, 1628)
+    if theme == "parasol-passing":
+        area_bottom = 1440
+    n = len(months)
+    row_h = min(142, (area_bottom - area_top) / max(1, n))
+    start_y = area_top + ((area_bottom - area_top) - row_h * n) / 2
+    track_x1, track_x2 = 240, 816
+    track_w = track_x2 - track_x1
+
+    for index, item in enumerate(months):
+        y = start_y + index * row_h
+        cy = y + row_h * 0.5
+        incomplete = month_is_incomplete(months, index)
+        is_peak = index == peak_index
+        begin = base + 0.62 + index * 0.055
+        bar_color = incomplete_bar if incomplete else (peak_bar if is_peak else bar)
+        value_color = peak_color if is_peak else (sub if incomplete else ink)
+        bar_len = max(14.0, track_w * item["sessions"] / max_sessions)
+
+        parts.append(line(64, y, 1016, y, begin, static, rule, rule_w, opacity=rule_op))
+        if theme == "kern-type":
+            parts.append(fade(kern_text(64, cy + 20, item["month"], min(52, row_h * 0.48), value_color, 800, 0.82, "start", -2), begin, 0.46, static))
+        else:
+            parts.append(fade(text(64, cy + num_size * 0.34, item["month"], num_size, value_color, 700, "start", num_font, -1), begin, 0.46, static))
+        parts.append(fade(text(146, cy + 4, MONTH_ABBR[int(item["month"]) - 1], 15, sub, 700, "start", MONO, 1.1), begin + 0.03, 0.46, static))
+        rx = f' rx="{fmt(bar_radius)}"' if bar_radius else ""
+        parts.append(fade(f'<rect x="{track_x1}" y="{fmt(cy - track_h / 2)}" width="{track_w}" height="{track_h}"{rx} fill="{track}"/>', begin, 0.46, static))
+        if theme == "riso-print" and not incomplete:
+            shadow = p["accent"] if is_peak else p["accent2"]
+            parts.append(bar_width(track_x1 + 6, cy - track_h / 2 + 5, bar_len, track_h, shadow, begin + 0.05, static, 0))
+        parts.append(bar_width(track_x1, cy - track_h / 2, bar_len, track_h, bar_color, begin, static, bar_radius))
+        if is_peak and theme == "parasol-passing":
+            parts.append(fade(parasol_leaf(track_x1 + bar_len + 18, cy - 1, 22, p["accent"], -20, 0.95), begin + 0.2, 0.5, static))
+        if theme == "dial-index":
+            parts.append(fade(line(track_x1 + bar_len, cy - 14, track_x1 + bar_len, cy + 14, begin + 0.16, static, p["accent"], 3), begin + 0.16, 0.46, static))
+        value_text = str(item["sessions"])
+        if theme == "kern-type":
+            parts.append(fade(kern_text(1016, cy + 15, value_text, min(46, row_h * 0.44), value_color, 800, 0.82, "end", -2), begin + 0.08, 0.46, static))
+        else:
+            parts.append(fade(text(1016, cy + 8, value_text, val_size if row_h >= 118 else 34, value_color, 700, "end", val_font, -1), begin + 0.08, 0.46, static))
+        note = f"{item['active_days']} 天" + (" · 不完整" if incomplete else "")
+        parts.append(fade(text(1016, cy + 34, note, 15, sub, 500, "end", MONO, 0.4), begin + 0.12, 0.46, static))
+
+    parts.append(
+        page_footer(
+            theme,
+            2,
+            p,
+            f"{month_range_label(data)} / {n} MONTHS",
+            f"PEAK {int(peak['month'])}月 · {peak['sessions']} 次",
+            base,
+            static,
+        )
+    )
+    parts.append(page_spotlight(theme, "rhythm", base, static))
+    return "".join(parts)
+
+
+def _period_short(value: str) -> str:
+    matches = re.findall(r"\d{4}-(\d{2})", str(value or ""))
+    if len(matches) >= 2:
+        return f"{matches[0]} — {matches[-1]}"
+    return truncate_units(str(value or "…"), 18)
+
+
+def draw_core_projects_page(theme: str, data: dict, static: bool) -> str:
+    base = 4 * SCREEN_SECONDS
+    copy = shared_page_copy("projects", theme, data)
+    p, frame = theme_page_shell(theme, 4, copy, base, static)
+    parts = [frame]
+    slots = project_slots(data)
+    w, h = 448, 400
+    positions = [(56, 430), (576, 526), (56, 1002), (576, 1098)]
+
+    spine_color = {
+        "xdr-noir": p["accent"],
+        "orvane-swiss": p["ink"],
+        "quad-montage": p["ink"],
+        "parasol-passing": p["accent4"],
+        "kern-type": p["accent2"],
+        "shutter-spread": p["accent"],
+        "riso-print": p["accent2"],
+        "dial-index": p["line"],
+    }[theme]
+    parts.append(flowing_rule("M 540 404 L 540 1602", spine_color, 2.5, base + 0.42, static, dash="4 12", opacity=0.8))
+
+    rotations = {
+        "xdr-noir": [0, 0, 0, 0],
+        "orvane-swiss": [0, 0, 0, 0],
+        "quad-montage": [-1.4, 1.2, 1.0, -1.2],
+        "parasol-passing": [-1.2, 1.1, 0.9, -1.0],
+        "kern-type": [0, 0, 0, 0],
+        "shutter-spread": [0, 0, 0, 0],
+        "riso-print": [-1.1, 1.0, 0.8, -0.9],
+        "dial-index": [0, 0, 0, 0],
+    }[theme]
+    accents = [p["accent"], p["accent2"], p["accent3"], p["accent4"]]
+    card_accents = {
+        "xdr-noir": [p["accent"], p["accent2"], p["accent3"], p["accent4"]],
+        "orvane-swiss": [p["accent"], p["ink"], p["accent2"], p["ink"]],
+        "quad-montage": [p["accent"], p["ink"], p["accent"], p["ink"]],
+        "parasol-passing": [p["accent"], p["accent4"], p["accent2"], p["accent4"]],
+        "kern-type": [p["accent2"], p["ink"], p["accent2"], p["ink"]],
+        "shutter-spread": [p["accent"], p["ink"], p["accent"], p["ink"]],
+        "riso-print": [p["accent"], p["accent2"], p["accent2"], p["accent"]],
+        "dial-index": [p["accent"], p["ink"], p["accent"], p["ink"]],
+    }[theme]
+
+    for index, (item, (x, y)) in enumerate(zip(slots, positions)):
+        begin = base + 0.58 + index * 0.12
+        cx, cy = x + w / 2, y + h / 2
+        index_color = card_accents[index % len(card_accents)]
+        name_color, value_color, summary_color, sub_color = p["ink"], p["ink"], p["ink2"], p["muted"]
+        name_font, value_font = SANS, SANS
+        fill, stroke, stroke_w, rx = p["panel2"], p["line"], 2, 26
+        rule_color = p["line"]
+        back = ""
+        extras = ""
+        hours_color = index_color
+
+        if theme == "xdr-noir":
+            fill, stroke, stroke_w, rx = p["panel"], p["line"], 2, 34
+            hours_color = accents[index % 4]
+            extras += f'<rect x="{x + 26}" y="{y + 28}" width="86" height="38" rx="19" fill="{hours_color}" opacity="0.2"/>'
+        elif theme == "orvane-swiss":
+            fill, stroke, stroke_w, rx = p["panel2"], p["ink"], 2, 0
+            extras += (
+                f'<path d="M {x + w - 48} {y + 28} V {y + 56} M {x + w - 62} {y + 42} H {x + w - 34}" '
+                f'stroke="{p["accent"]}" stroke-width="2.5"/>'
+            )
+        elif theme == "quad-montage":
+            fill, stroke, stroke_w, rx = p["panel2"], p["ink"], 4, 22
+            back = f'<rect x="{x + 10}" y="{y + 10}" width="{w}" height="{h}" rx="22" fill="{p["accent"]}"/>'
+            extras += f'<rect x="{x + w / 2 - 42}" y="{y - 12}" width="84" height="22" fill="{p["ink"]}" opacity="0.84"/>'
+            hours_color = p["accent"]
+        elif theme == "parasol-passing":
+            fill, stroke, stroke_w, rx = p["panel2"], p["line"], 2, 18
+            name_font, value_font = SERIF, SERIF
+            extras += parasol_leaf(x + w - 28, y + h - 16, 22, p["accent"], -30, 0.9)
+            extras += f'<polygon points="{x + w - 38},{y + h} {x + w},{y + h - 38} {x + w},{y + h}" fill="{p["line"]}" opacity="0.7"/>'
+        elif theme == "kern-type":
+            fill, stroke, stroke_w, rx = p["panel"], p["line"], 0, 0
+            hours_color = p["accent2"]
+            extras += f'<rect x="{x}" y="{y}" width="12" height="{h}" fill="{accents[index % 4]}"/>'
+        elif theme == "shutter-spread":
+            fill, stroke, stroke_w, rx = p["panel2"], p["ink"], 3, 0
+            back = f'<rect x="{x + 8}" y="{y + 8}" width="{w}" height="{h}" fill="{p["ink"]}"/>'
+            extras += f'<rect x="{x + w - 94}" y="{y - 10}" width="86" height="36" fill="{p["accent"]}"/>'
+            extras += text(x + w - 51, y + 15, f"P.0{index + 5}", 15, p["on_accent"], 700, "middle", MONO, 1.0)
+            hours_color = p["accent"]
+        elif theme == "riso-print":
+            fill, stroke, stroke_w, rx = p["panel2"], p["ink"], 3, 0
+            back = (
+                f'<rect x="{x - 8}" y="{y + 8}" width="{w}" height="{h}" fill="{p["accent"]}"/>'
+                f'<rect x="{x + 7}" y="{y - 6}" width="{w}" height="{h}" fill="{p["accent2"]}"/>'
+            )
+            hours_color = p["accent2"]
+        elif theme == "dial-index":
+            fill, stroke, stroke_w, rx = p["panel2"], p["line"], 2, 26
+            extras += (
+                f'<circle cx="{x + 96}" cy="{y + 48}" r="15" fill="none" stroke="{p["line"]}" stroke-width="2"/>'
+                f'<path d="M {x + 96} {y + 48} L {x + 105} {y + 38}" stroke="{p["accent"]}" stroke-width="3"/>'
+            )
+            hours_color = p["accent"]
+
+        card = [back, f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_w}"/>', extras]
+        card.append(text(x + 28, y + 48, f"{index + 1:02d}", 18, index_color, 700, "start", MONO, 1.3))
+        card.append(text(x + w - 28, y + 48, _period_short(item.get("period", "")), 15, sub_color, 600, "end", MONO, 0.8))
+        name = item.get("_display_name") or item.get("name", "…")
+        name_text = truncate_units(name, 26)
+        name_size = fit_size(name_text, 32, w - 56, 22)
+        card.append(text(x + 28, y + 106, name_text, name_size, name_color, 700, "start", name_font, -1))
+        card.append(line(x + 28, y + 132, x + w - 28, y + 132, base + 0.6 + index * 0.1, static, rule_color, 1.5, opacity=0.7))
+        if item.get("_placeholder"):
+            card.append(text(x + w / 2, y + 224, "…", 104, sub_color, 500, "middle", SANS, -4))
+            card.append(text(x + w / 2, y + 292, "未列入本次展示范围", 22, sub_color, 500, "middle"))
+        elif item.get("_masked"):
+            sessions_text = str(item.get("_sessions_display", "…"))
+            hours_text = str(item.get("_hours_display", "…"))
+            card.append(text(x + 28, y + 202, sessions_text, fit_size(sessions_text, 40, w - 56, 28), value_color, 700, "start", value_font, -1))
+            card.append(text(x + 28, y + 254, hours_text, fit_size(hours_text, 30, w - 56, 22), hours_color, 700, "start", value_font, -1))
+            card.append(text(x + 28, y + 306, truncate_units(item.get("summary", "部分项目信息已隐藏"), 38), 20, summary_color, 400))
+            card.append(text(x + 28, y + 360, "别名与区间展示", 15, sub_color, 600, "start", MONO, 0.8))
+        else:
+            sessions_text = str(item.get("sessions", 0))
+            sessions_size = 68 if len(sessions_text) <= 3 else 54
+            card.append(text(x + 28, y + 214, sessions_text, sessions_size, value_color, 700, "start", value_font, -3))
+            card.append(text(x + 28 + _estimated_text_width(sessions_text, sessions_size) + 10, y + 206, "次", 20, sub_color, 500))
+            card.append(text(x + w - 28, y + 204, f"{float(item.get('hours') or 0):.1f} h", 34, hours_color, 700, "end", SANS, -1))
+            card.append(text(x + w - 28, y + 232, "运行", 17, sub_color, 500, "end"))
+            lines = excerpt_lines(item.get("summary", ""), 38, 2)
+            card.append(multi_text(x + 28, y + 292, lines, 20, summary_color, 400, 1.5))
+            card.append(line(x + 28, y + 340, x + w - 28, y + 340, base + 0.68 + index * 0.1, static, rule_color, 1, opacity=0.6))
+            card.append(text(x + 28, y + 370, "CORE LINE / 持续项目", 14, sub_color, 700, "start", MONO, 0.9))
+            card.append(text(x + w - 28, y + 370, f"0{index + 1} / 04", 14, sub_color, 600, "end", MONO, 0.9))
+        body = "".join(part for part in card if part)
+        body = quad_rotated(body, rotations[index], cx, cy)
+        parts.append(zoom(body, cx, cy, 0.94, begin, 0.78, static))
+        node_y = y + 46
+        edge_x = 504 if x < 540 else 576
+        parts.append(fade(line(540, node_y, edge_x, node_y, begin, static, spine_color, 2), begin, 0.46, static))
+        parts.append(fade(f'<circle cx="540" cy="{node_y}" r="7" fill="{p["bg"]}" stroke="{spine_color}" stroke-width="3"/>', begin, 0.46, static))
+
+    parts.append(page_footer(theme, 4, p, "FOUR CORE PROJECTS / ONE CONTINUOUS YEAR", "RESTRICTED VIEW" if restricted(data) else "持续回来，才形成真正主线。", base, static))
+    parts.append(page_spotlight(theme, "projects", base, static))
+    return "".join(parts)
+
+
+def draw_workflow_steps_page(theme: str, data: dict, static: bool) -> str:
+    base = 6 * SCREEN_SECONDS
+    copy = shared_page_copy("tools", theme, data)
+    p, frame = theme_page_shell(theme, 6, copy, base, static)
+    parts = [frame]
+    groups = [
+        ("AI · Skill · Agent", "AGENT", group_items(data, "AI · Skill · Agent")),
+        ("内容与品牌", "STORY", group_items(data, "内容与品牌")),
+        ("游戏 · 3D · 实验", "PLAY", group_items(data, "游戏 · 3D · 实验")),
+    ]
+    tops = (430, 800, 1170)
+    group_colors = {
+        "xdr-noir": [p["accent"], p["accent2"], p["accent3"]],
+        "orvane-swiss": [p["accent"], p["ink"], p["accent"]],
+        "quad-montage": [p["accent"], p["ink"], p["accent"]],
+        "parasol-passing": [p["accent"], p["accent2"], p["accent4"]],
+        "kern-type": [p["accent2"], p["accent"], p["accent2"]],
+        "shutter-spread": [p["accent"], p["ink"], p["accent"]],
+        "riso-print": [p["accent"], p["accent2"], p["accent"]],
+        "dial-index": [p["accent"], p["ink"], p["accent"]],
+    }[theme]
+    labels = {
+        "xdr-noir": ["STEP 01", "STEP 02", "STEP 03"],
+        "orvane-swiss": ["01", "02", "03"],
+        "quad-montage": ["STEP 01", "STEP 02", "STEP 03"],
+        "parasol-passing": ["01 / AGENT", "02 / STORY", "03 / PLAY"],
+        "kern-type": ["GROUP 01", "GROUP 02", "GROUP 03"],
+        "shutter-spread": ["PAGE 01", "PAGE 02", "PAGE 03"],
+        "riso-print": ["PLATE 01", "PLATE 02", "PLATE 03"],
+        "dial-index": ["INDEX 01", "INDEX 02", "INDEX 03"],
+    }[theme]
+    rail_color = {
+        "xdr-noir": p["line"],
+        "orvane-swiss": p["ink"],
+        "quad-montage": p["ink"],
+        "parasol-passing": p["line"],
+        "kern-type": p["accent"],
+        "shutter-spread": p["line"],
+        "riso-print": p["line"],
+        "dial-index": p["line"],
+    }[theme]
+    rule_color = p["ink"] if theme in ("orvane-swiss", "quad-montage", "riso-print") else p["line"]
+    item_color = p["ink2"] if theme != "kern-type" else p["ink2"]
+    sub_color = p["muted"]
+
+    if theme == "dial-index":
+        tick_data = " ".join(f"M 168 {y} H 184" for y in range(488, 1239, 44))
+        parts.append(fade(f'<path d="{tick_data}" fill="none" stroke="{p["line"]}" stroke-width="1.5" opacity="0.85"/>', base + 0.4, 0.5, static))
+        parts.append(fade(line(176, 488, 176, 1228, base + 0.42, static, p["line"], 2), base + 0.42, 0.5, static))
+    else:
+        parts.append(flowing_rule("M 176 488 L 176 1228", rail_color, 2.2, base + 0.42, static, dash="4 11", opacity=0.8))
+
+    for index, ((title, default_label, items), top) in enumerate(zip(groups, tops)):
+        color = group_colors[index]
+        begin = base + 0.56 + index * 0.16
+        node_y = top + 58
+        if theme == "parasol-passing":
+            node = parasol_leaf(176, node_y - 4, 34, color, -18 + index * 16, 1.0)
+            node = zoom(node, 176, node_y, 0.8, begin, 0.7, static)
+        elif theme == "orvane-swiss":
+            node = zoom(f'<rect x="166" y="{node_y - 10}" width="20" height="20" fill="{color}"/>', 176, node_y, 0.8, begin, 0.7, static)
+        elif theme == "quad-montage":
+            node = zoom(quad_rotated(f'<rect x="162" y="{node_y - 14}" width="28" height="28" fill="{p["accent"]}" stroke="{p["ink"]}" stroke-width="3"/>', -5 + index * 5, 176, node_y), 176, node_y, 0.8, begin, 0.7, static)
+        elif theme == "kern-type":
+            node = zoom(f'<rect x="162" y="{node_y - 12}" width="28" height="24" fill="{p["accent2"]}"/>', 176, node_y, 0.8, begin, 0.7, static)
+        elif theme == "shutter-spread":
+            node = zoom(f'<rect x="162" y="{node_y - 18}" width="28" height="36" fill="{p["on_accent"]}" stroke="{p["accent"]}" stroke-width="3"/>', 176, node_y, 0.8, begin, 0.7, static)
+        elif theme == "riso-print":
+            node = zoom(
+                f'<rect x="169" y="{node_y - 8}" width="20" height="20" fill="{p["accent2"]}"/>'
+                f'<rect x="162" y="{node_y - 14}" width="20" height="20" fill="{p["accent"]}"/>',
+                176,
+                node_y,
+                0.8,
+                begin,
+                0.7,
+                static,
+            )
+        elif theme == "dial-index":
+            node = zoom(
+                f'<circle cx="176" cy="{node_y}" r="12" fill="{p["bg"]}" stroke="{color}" stroke-width="4"/>'
+                f'<circle cx="176" cy="{node_y}" r="4" fill="{color}"/>',
+                176,
+                node_y,
+                0.8,
+                begin,
+                0.7,
+                static,
+            )
+        else:
+            node = zoom(
+                f'<circle cx="176" cy="{node_y}" r="14" fill="{p["bg"]}" stroke="{color}" stroke-width="3"/>'
+                f'<circle cx="176" cy="{node_y}" r="5" fill="{color}"/>',
+                176,
+                node_y,
+                0.8,
+                begin,
+                0.7,
+                static,
+            )
+        parts.append(node)
+        number = f"0{index + 1}"
+        if theme == "kern-type":
+            parts.append(fade(kern_text(64, top + 82, number, 66, color, 800, 0.82, "start", -3), begin + 0.04, 0.5, static))
+        else:
+            parts.append(fade(text(64, top + 78, number, 54, color, 700, "start", MONO, 1.2), begin + 0.04, 0.5, static))
+        title_text, title_size = fit_text(truncate_units(title, 28), 36, 640, 26)
+        parts.append(fade(text(214, top + 42, labels[index], 15, color, 700, "start", MONO, 1.2), begin + 0.08, 0.46, static))
+        parts.append(rise(text(214, top + 88, title_text, title_size, p["ink"], 700), begin + 0.1, 0.62, static, 0, 20))
+        safe_count = len([item for item in items if item != "…"])
+        count_text = f"{safe_count}{'+' if len(items) > 6 or '…' in items else ''} 项"
+        parts.append(fade(text(1016, top + 84, count_text, 17, sub_color, 600, "end", MONO, 0.8), begin + 0.12, 0.46, static))
+        parts.append(line(214, top + 106, 1016, top + 106, begin + 0.12, static, rule_color, 2 if theme in ("orvane-swiss", "quad-montage", "riso-print") else 1.5, opacity=0.8))
+        visible = items[:6] if len(items) <= 6 else items[:5] + ["…"]
+        for item_index, item in enumerate(visible):
+            col, row = item_index % 2, item_index // 2
+            ix = 214 + col * 402
+            iy = top + 158 + row * 52
+            item_begin = begin + 0.14 + item_index * 0.04
+            if theme == "quad-montage":
+                bullet = f'<rect x="{ix}" y="{iy - 18}" width="9" height="9" fill="{p["accent"]}"/>'
+            elif theme == "kern-type":
+                bullet = f'<rect x="{ix}" y="{iy - 15}" width="13" height="4" fill="{color}"/>'
+            elif theme == "shutter-spread":
+                bullet = f'<rect x="{ix}" y="{iy - 14}" width="16" height="3" fill="{p["accent"]}"/>'
+            elif theme == "dial-index":
+                bullet = f'<rect x="{ix}" y="{iy - 14}" width="12" height="3" fill="{p["accent"]}"/>'
+            elif theme == "parasol-passing":
+                bullet = f'<circle cx="{ix + 4}" cy="{iy - 8}" r="3" fill="{p["accent"]}"/>'
+            elif theme == "riso-print":
+                bullet = f'<rect x="{ix}" y="{iy - 16}" width="9" height="9" fill="{p["accent2"]}"/>'
+            else:
+                bullet = f'<circle cx="{ix + 4}" cy="{iy - 8}" r="4" fill="{color}"/>'
+            max_units = 16 if col == 0 else 17
+            parts.append(fade(bullet + text(ix + 22, iy, truncate_units(item, max_units), 23, item_color, 500), item_begin, 0.42, static))
+
+    parts.append(page_footer(theme, 6, p, "THREE GROUPS / ONE WORKFLOW", "工具、内容与实验，组成一套方法。", base, static))
+    parts.append(page_spotlight(theme, "tools", base, static))
+    return "".join(parts)
+
+
+def activity_sweep(theme: str, p: dict, base: float) -> str:
+    if theme == "xdr-noir":
+        shape = '<rect x="-60" y="-3" width="120" height="6" rx="3" fill="#7FE4FF"/><circle cx="66" cy="0" r="5" fill="#DDF8FF"/>'
+    elif theme == "orvane-swiss":
+        shape = f'<rect x="-3" y="-15" width="6" height="30" fill="{p["accent"]}"/>'
+    elif theme == "quad-montage":
+        shape = f'<polygon points="-14,-12 18,0 -14,12" fill="{p["accent"]}"/>'
+    elif theme == "parasol-passing":
+        shape = parasol_leaf(0, 0, 30, p["accent"], 0, 1.0)
+    elif theme == "kern-type":
+        shape = f'<rect x="-16" y="-14" width="32" height="28" fill="{p["accent2"]}"/>'
+    elif theme == "shutter-spread":
+        shape = f'<rect x="-9" y="-22" width="18" height="44" fill="{p["on_accent"]}"/>'
+    elif theme == "riso-print":
+        shape = f'<circle cx="4" cy="-4" r="11" fill="{p["accent2"]}"/><circle cx="-4" cy="4" r="11" fill="{p["accent"]}"/>'
+    else:
+        shape = f'<rect x="-4" y="-24" width="8" height="48" rx="4" fill="{p["accent"]}"/>'
+    return (
+        '<g opacity="0">'
+        '<animate attributeName="opacity" values="0;0.92;0.92;0" keyTimes="0;0.08;0.82;1" '
+        f'begin="{fmt(base + 0.54)}s" dur="1.52s" fill="freeze"/>'
+        '<g transform="translate(180 954)">'
+        '<animateTransform attributeName="transform" type="translate" values="180 954;900 954" '
+        f'begin="{fmt(base + 0.54)}s" dur="1.52s" fill="freeze" calcMode="spline" keySplines="0.16 1 0.3 1"/>'
+        + shape
+        + "</g></g>"
+    )
+
+
+def draw_activity_page(theme: str, data: dict, static: bool) -> str:
+    base = 7 * SCREEN_SECONDS
+    cal = activity_calendar(data)
+    copy = shared_page_copy("activity", theme, data)
+    p, frame = theme_page_shell(theme, 7, copy, base, static)
+    parts = [frame]
+    total_days = cal["total_days"]
+    weeks = cal["weeks"]
+    split = (len(weeks) + 1) // 2
+
+    if theme == "xdr-noir":
+        empty, colors = "#17171A", ["#0E3A5C", "#155A9E", "#1F7FD4", "#2997FF"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["line"]
+        stat_rule, cell_rx, stat_font = p["line"], 5, SANS
+    elif theme == "orvane-swiss":
+        empty, colors = "#E0DACE", ["#F0C7BC", "#E3917B", "#DB4A32", "#8C2C1C"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["ink"]
+        stat_rule, cell_rx, stat_font = p["ink"], 0, SANS
+    elif theme == "quad-montage":
+        empty, colors = "#E5D8C2", ["#F9C9A8", "#F59B62", "#F35A2B", "#A83212"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["ink"]
+        stat_rule, cell_rx, stat_font = p["ink"], 6, SANS
+    elif theme == "parasol-passing":
+        empty, colors = "#EADCC2", ["#F7D2B0", "#F0AC7B", "#D36D43", "#8F4A33"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["line"]
+        stat_rule, cell_rx, stat_font = p["line"], 8, SERIF
+    elif theme == "kern-type":
+        empty, colors = "#1A2B55", ["#3C4A00", "#6C8500", "#A8C800", "#D8FF00"]
+        ink, ink2, muted, accent, rule = p["ink"], "#E8ECFF", "#C7D0FF", p["accent2"], p["line"]
+        stat_rule, cell_rx, stat_font = p["line"], 0, SANS
+    elif theme == "shutter-spread":
+        empty, colors = "#C63A26", ["#F7A18F", "#FBC1B2", "#FFF1D9", "#FFF9EE"]
+        ink, ink2, muted, accent, rule = p["on_accent"], "#FFE0D6", "#FFD2C6", p["on_accent"], "#F7B9A8"
+        stat_rule, cell_rx, stat_font = "#F7B9A8", 0, SANS
+    elif theme == "riso-print":
+        empty, colors = "#E7DDCB", ["#F9CFE3", "#F58FC1", "#FF3FA4", "#B31667"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["ink"]
+        stat_rule, cell_rx, stat_font = p["ink"], 0, SANS
+    else:
+        empty, colors = "#E7E1D7", ["#F4C9C1", "#EC9787", "#E34732", "#8E2517"]
+        ink, ink2, muted, accent, rule = p["ink"], p["ink2"], p["muted"], p["accent"], p["line"]
+        stat_rule, cell_rx, stat_font = p["line"], 6, SANS
+
+    stat_ink = p["on_accent"] if theme == "shutter-spread" else p["ink"]
+    stat_ink2 = "#FFE0D6" if theme == "shutter-spread" else p["muted"]
+    stat_accent = p["on_accent"] if theme == "shutter-spread" else (p["accent2"] if theme == "kern-type" else p["accent"])
+    parts.append(activity_stats(cal, static=static, begin=base + 0.3, ink=stat_ink, ink2=stat_ink2, accent=stat_accent, rule=stat_rule, font=stat_font))
+
+    if theme == "quad-montage":
+        parts.append(fade(f'<rect x="0" y="640" width="52" height="590" fill="{p["accent"]}"/>', base + 0.44, 0.6, static))
+        parts.append(fade(halftone_dots(26, 700, 5, 2, 14, 2.2, p["ink"], 0.22), base + 0.5, 0.5, static))
+    elif theme == "riso-print":
+        parts.append(fade(f'<rect x="112" y="670" width="884" height="176" fill="{p["accent2"]}" opacity="0.20"/>', base + 0.44, 0.6, static))
+        parts.append(fade(f'<rect x="128" y="694" width="884" height="176" fill="{p["accent"]}" opacity="0.16"/>', base + 0.48, 0.6, static))
+        parts.append(fade(f'<rect x="112" y="984" width="884" height="176" fill="{p["accent"]}" opacity="0.14"/>', base + 0.52, 0.6, static))
+        parts.append(fade(f'<rect x="128" y="1008" width="884" height="176" fill="{p["accent2"]}" opacity="0.16"/>', base + 0.56, 0.6, static))
+    elif theme == "kern-type":
+        parts.append(fade(f'<rect x="172" y="657" width="804" height="6" fill="{p["accent2"]}"/>', base + 0.44, 0.5, static))
+    elif theme == "dial-index":
+        parts.append(fade(line(172, 674, 976, 674, base + 0.44, static, p["line"], 2), base + 0.44, 0.5, static))
+        ticks_top = " ".join(f"M {172 + week * 30} 664 V 680" for week, _ in cal["month_marks"] if week < split)
+        ticks_bottom = " ".join(f"M {172 + (week - split) * 30} 980 V 996" for week, _ in cal["month_marks"] if week >= split)
+        ticks = ticks_top + (" " + ticks_bottom if ticks_bottom else "")
+        parts.append(fade(f'<path d="{ticks}" fill="none" stroke="{p["muted"]}" stroke-width="1.5"/>', base + 0.48, 0.5, static))
+
+    cell, pitch, left = 24, 30, 172
+    bands = ((0, split, 704, "H1 / 01—06"), (split, len(weeks), 1020, "H2 / 07—12"))
+    for band_index, (start, end, top, band_label) in enumerate(bands):
+        parts.append(fade(text(64, top - 20, band_label, 13, ink2, 700, "start", MONO, 0.8), base + 0.5 + band_index * 0.1, 0.46, static))
+        for week_index, month in cal["month_marks"]:
+            if start <= week_index < end:
+                x = left + (week_index - start) * pitch
+                parts.append(fade(text(x, top - 20, MONTH_ABBR[month - 1], 15, ink2, 700, "start", MONO, 1.0), base + 0.52 + band_index * 0.1, 0.44, static))
+        for row, label in ((1, "MON"), (3, "WED"), (5, "FRI")):
+            parts.append(fade(text(left - 16, top + row * pitch + 18, label, 12.5, ink2, 600, "end", MONO, 0.5), base + 0.54, 0.44, static))
+        for chunk_start in range(start, end, 4):
+            rects = []
+            for week_index in range(chunk_start, min(end, chunk_start + 4)):
+                for row, level in weeks[week_index]:
+                    fill = colors[level - 1] if level else empty
+                    rx = f' rx="{cell_rx}"' if cell_rx else ""
+                    rects.append(
+                        f'<rect x="{fmt(left + (week_index - start) * pitch)}" y="{fmt(top + row * pitch)}" '
+                        f'width="{cell}" height="{cell}"{rx} fill="{fill}"/>'
+                    )
+            body = "".join(rects)
+            if body and not static:
+                body = fade(body, base + 0.6 + chunk_start * 0.022, 0.42, static)
+            parts.append(body)
+
+    mid_y = 954
+    parts.append(fade(line(64, mid_y, 330, mid_y, base + 0.72, static, rule, 1.5, opacity=0.7), base + 0.72, 0.46, static))
+    parts.append(fade(line(750, mid_y, 1016, mid_y, base + 0.72, static, rule, 1.5, opacity=0.7), base + 0.72, 0.46, static))
+    parts.append(activity_sweep(theme, p, base))
+    parts.append(fade(text(540, mid_y + 6, f"{total_days} DAYS / ONE YEAR", 14, ink2, 700, "middle", MONO, 1.2), base + 0.74, 0.46, static))
+
+    peak_color = {
+        "xdr-noir": p["accent3"],
+        "orvane-swiss": p["accent"],
+        "quad-montage": p["ink"],
+        "parasol-passing": p["accent"],
+        "kern-type": p["accent2"],
+        "shutter-spread": p["on_accent"],
+        "riso-print": p["accent2"],
+        "dial-index": p["accent"],
+    }[theme]
+    if cal["peak_day"]:
+        delta = (cal["peak_day"] - cal["week_start"]).days
+        peak_week, peak_row = divmod(delta, 7)
+        if peak_week < split:
+            px = left + peak_week * pitch
+            py = bands[0][2] + peak_row * pitch
+        else:
+            px = left + (peak_week - split) * pitch
+            py = bands[1][2] + peak_row * pitch
+        parts.append(fade(f'<rect x="{fmt(px - 4)}" y="{fmt(py - 4)}" width="{cell + 8}" height="{cell + 8}" rx="{cell_rx + 3}" fill="none" stroke="{peak_color}" stroke-width="3"/>', base + 1.26, 0.5, static))
+        if theme == "dial-index":
+            parts.append(fade(line(px + cell / 2, 678, px + cell / 2, 1216, base + 1.08, static, p["accent"], 2, opacity=0.72), base + 1.08, 0.5, static))
+
+    legend_top = 1342 if theme == "kern-type" else 1302
+    parts.append(fade(text(64, legend_top, "HOW TO READ / 读图", 15, accent, 700, "start", MONO, 1.4), base + 1.18, 0.46, static))
+    parts.append(heat_legend(64, legend_top + 38, cal, colors=colors, empty=empty, ink=ink2, static=static, begin=base + 0.12, size=16))
+    line_one = "颜色越深，当天 Token 消耗越高。" if cal["token_mode"] else "有记录就点亮，没有就保持底色。"
+    line_two = "没有记录的日子，保持底色。" if cal["token_mode"] else "未取得逐日 Token，只显示有无记录。"
+    parts.append(fade(text(64, legend_top + 76, line_one, 20, ink, 500), base + 1.22, 0.5, static))
+    parts.append(fade(text(64, legend_top + 106, line_two, 18, ink2, 400), base + 1.26, 0.5, static))
+    parts.append(fade(text(640, legend_top, "PEAK DAY / 最亮的一天", 15, accent, 700, "start", MONO, 1.4), base + 1.18, 0.46, static))
+    if cal["peak_day"]:
+        peak_date = f"{cal['peak_day'].month} 月 {cal['peak_day'].day} 日"
+        peak_detail = f"{cal['peak_sessions']} 次记录"
+        if cal["token_mode"]:
+            peak_detail += f" · {compact_tokens(cal['peak_tokens'] or 0)} tokens"
+        parts.append(fade(text(640, legend_top + 46, peak_date, 38, ink, 700, "start", stat_font, -1), base + 1.22, 0.5, static))
+        parts.append(fade(text(642, legend_top + 82, peak_detail, 18, ink2, 500), base + 1.26, 0.5, static))
+    else:
+        parts.append(fade(text(640, legend_top + 46, "暂无逐日记录", 32, ink, 700, "start", stat_font), base + 1.22, 0.5, static))
+        parts.append(fade(text(642, legend_top + 82, "在 snapshot.daily 中补充每日数据", 17, ink2, 500), base + 1.26, 0.5, static))
+
+    closing = {
+        "xdr-noir": "一年很长，但每一天都能被看见。",
+        "orvane-swiss": "每一天都是一次印刷；有记录，就留下印子。",
+        "quad-montage": "格子里是日子，格子外是作品。",
+        "parasol-passing": "日子一格一格走过，作品一点一点长出来。",
+        "kern-type": "每一天，都是排版里的一格。",
+        "shutter-spread": "日子被一页页翻过，也在格子里留下刻度。",
+        "riso-print": "每一天，都是一次套印。",
+        "dial-index": "日子一格一格落下，像指针走过表盘。",
+    }[theme]
+    closing_y = 1512 if theme == "kern-type" else 1474
+    parts.append(fade(text(64, closing_y, closing, 30, ink, 600, "start", stat_font), base + 1.3, 0.52, static))
+    parts.append(page_footer(theme, 7, p, f"{total_days} DAYS / ONE YEAR", "DAILY TRACE / PRESENCE", base, static))
+    parts.append(page_spotlight(theme, "activity", base, static))
+    return "".join(parts)
 
 
 def shutter_red_frame(p: dict, base: float, static: bool, left_label: str, right_label: str) -> str:
@@ -4113,15 +4973,28 @@ def draw_outlook_page(theme: str, data: dict, static: bool, base: float) -> str:
     raise ValueError(f"Unknown theme for outlook page: {theme}")
 
 
+def themed_screen_renderer(theme: str, renderer):
+    def render(screen: int, data: dict, static: bool) -> str:
+        if screen == 2:
+            return draw_rhythm_page(theme, data, static)
+        if screen == 4:
+            return draw_core_projects_page(theme, data, static)
+        if screen == 6:
+            return draw_workflow_steps_page(theme, data, static)
+        return renderer(screen, data, static)
+
+    return render
+
+
 SCREEN_RENDERERS = {
-    "xdr-noir": draw_xdr_screen,
-    "orvane-swiss": draw_orvane_screen,
-    "quad-montage": draw_quad_screen,
-    "parasol-passing": draw_parasol_screen,
-    "kern-type": draw_kern_screen,
-    "shutter-spread": draw_shutter_screen,
-    "riso-print": draw_riso_screen,
-    "dial-index": draw_dial_screen,
+    "xdr-noir": themed_screen_renderer("xdr-noir", draw_xdr_screen),
+    "orvane-swiss": themed_screen_renderer("orvane-swiss", draw_orvane_screen),
+    "quad-montage": themed_screen_renderer("quad-montage", draw_quad_screen),
+    "parasol-passing": themed_screen_renderer("parasol-passing", draw_parasol_screen),
+    "kern-type": themed_screen_renderer("kern-type", draw_kern_screen),
+    "shutter-spread": themed_screen_renderer("shutter-spread", draw_shutter_screen),
+    "riso-print": themed_screen_renderer("riso-print", draw_riso_screen),
+    "dial-index": themed_screen_renderer("dial-index", draw_dial_screen),
 }
 
 
