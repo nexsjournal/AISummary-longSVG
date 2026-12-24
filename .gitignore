@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+examples/demo-agent-2026/style-library/
+examples/demo-agent-2026/privacy-demo/

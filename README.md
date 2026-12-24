@@ -12,7 +12,7 @@ AI Summary SVG（`ai-summary-svg`）是一套 Agent 中立的开源 Skill。它�
 
 它不绑定 Codex。WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等平台都可以使用同一套 Skill；真正的限制只有平台能否读取用户授权的数据并执行本仓库脚本。
 
-![8 套年度总结模板](examples/demo-agent-2026/style-library/gallery-preview.png)
+![8 套年度总结模板](docs/previews/gallery-preview.png)
 
 ## 为什么是它
 
@@ -118,20 +118,20 @@ python3 ai-summary-svg/scripts/validate_svg.py path/to/output
 
 <table>
   <tr>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/xdr-noir/cover.svg" width="150"><br><b>XDR 夜场</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/orvane-swiss/cover.svg" width="150"><br><b>瑞士字标</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/quad-montage/cover.svg" width="150"><br><b>四格蒙太奇</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/parasol-passing/cover.svg" width="150"><br><b>杏色穿行</b></td>
+    <td align="center"><img src="docs/previews/xdr-noir.svg" width="150"><br><b>XDR 夜场</b></td>
+    <td align="center"><img src="docs/previews/orvane-swiss.svg" width="150"><br><b>瑞士字标</b></td>
+    <td align="center"><img src="docs/previews/quad-montage.svg" width="150"><br><b>四格蒙太奇</b></td>
+    <td align="center"><img src="docs/previews/parasol-passing.svg" width="150"><br><b>杏色穿行</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/kern-type/cover.svg" width="150"><br><b>实验字体海报</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/shutter-spread/cover.svg" width="150"><br><b>百叶跨页</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/riso-print/cover.svg" width="150"><br><b>套印错位</b></td>
-    <td align="center"><img src="examples/demo-agent-2026/style-library/dial-index/cover.svg" width="150"><br><b>表盘落字</b></td>
+    <td align="center"><img src="docs/previews/kern-type.svg" width="150"><br><b>实验字体海报</b></td>
+    <td align="center"><img src="docs/previews/shutter-spread.svg" width="150"><br><b>百叶跨页</b></td>
+    <td align="center"><img src="docs/previews/riso-print.svg" width="150"><br><b>套印错位</b></td>
+    <td align="center"><img src="docs/previews/dial-index.svg" width="150"><br><b>表盘落字</b></td>
   </tr>
 </table>
 
-本地入口：[`examples/demo-agent-2026/style-library/gallery.html`](examples/demo-agent-2026/style-library/gallery.html)。
+完整 Demo 与画廊在本地生成，步骤见 [`examples/demo-agent-2026/README.md`](examples/demo-agent-2026/README.md)。
 
 ## 输出结构
 
@@ -258,18 +258,23 @@ python3 ai-summary-svg/scripts/render_year.py \
 │   ├── references/
 │   └── assets/
 ├── examples/demo-agent-2026/
-│   ├── data/year_snapshot.json
-│   ├── style-library/
-│   └── privacy-demo/
-└── docs/wechat-svg-compatibility.md
+│   ├── generate_demo.py
+│   └── data/year_snapshot.json
+└── docs/
+    ├── previews/             # README 预览图与 8 套封面
+    └── wechat-svg-compatibility.md
 ```
 
 ## 开发与验证
 
 ```bash
 python3 -m py_compile ai-summary-svg/scripts/*.py
+python3 -m unittest discover -s ai-summary-svg/tests
+python3 examples/demo-agent-2026/generate_demo.py
+python3 ai-summary-svg/scripts/render_year.py \
+  --data examples/demo-agent-2026/data/year_snapshot.json \
+  --out examples/demo-agent-2026/style-library --gallery
 python3 ai-summary-svg/scripts/validate_svg.py examples/demo-agent-2026/style-library
-python3 ai-summary-svg/scripts/validate_svg.py examples/demo-agent-2026/privacy-demo
 ```
 
 验证重点：
