@@ -119,6 +119,12 @@ def asset_data_uri(filename: str) -> str:
         return cached
     path = ASSET_DIR / filename
     if not path.exists():
+        # Platform packages such as WorkBuddy allow only two directory levels,
+        # so cutouts are stored flat in assets/ while keeping their logical name.
+        flat_path = ASSET_DIR / Path(filename).name
+        if flat_path.exists():
+            path = flat_path
+    if not path.exists():
         raise FileNotFoundError(f"Missing raster asset: {path}")
     mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
     encoded = base64.b64encode(path.read_bytes()).decode("ascii")

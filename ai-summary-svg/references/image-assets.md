@@ -15,14 +15,14 @@
 
 | theme | 整图 / 透明抠图 | 多屏落位 |
 |---|---|---|
-| `xdr-noir` | `xdr-lightfield.jpg`；`cutouts/xdr-lens.png`、`cutouts/xdr-ribbon.png` | 封面显示屏内嵌光场图；光带落在封面下方；圆形镜片与光带进入尺度卡、月度图背景、去向页边缘、项目卡、产品卡、收尾小屏 |
-| `orvane-swiss` | `cutouts/orvane-fold.png`、`cutouts/orvane-ink-strip.png`、`cutouts/orvane-sage-disc.png` | 红色折纸作为图版分布在封面、尺度、去向、项目、方法、收尾；墨痕条与灰绿圆章穿插在封面、月度、索引与项目页 |
-| `quad-montage` | `cutouts/quad-browser.png`、`cutouts/quad-terminal.png`、`cutouts/quad-check.png` | 浏览器窗落在封面、尺度、去向；终端卡落在封面、产品索引、收尾；审批贴纸落在封面、月度与项目标题 |
-| `parasol-passing` | `parasol-cover.jpg`；`cutouts/parasol-umbrella.png`、`cutouts/parasol-branch.png`、`cutouts/parasol-boat.png` | 封面整幅街景；雨伞在封面与收尾；枝叶在尺度与月度页；纸船在尺度、月度、项目收束条 |
-| `kern-type` | `cutouts/kern-ribbon.png`、`cutouts/kern-shard.png`、`cutouts/kern-strip.png` | 缎带落在封面、月度、去向、项目、收尾；碎片落在封面、项目、工具页；荧光纸条落在尺度、去向、产品索引、收尾 |
-| `shutter-spread` | `cutouts/shutter-curl.png`、`cutouts/shutter-strip.png` | 卷角落在封面红页、尺度、月度、项目、工具、收尾；撕纸带落在封面、月度、产品索引、工具与收尾 |
-| `riso-print` | `cutouts/riso-sun.png`、`cutouts/riso-checker.png`、`cutouts/riso-arrow.png` | 太阳贴纸落在封面、月度、去向、收尾；棋盘格纸带落在封面、尺度、产品索引；箭头落在封面、去向、收尾 |
-| `dial-index` | `cutouts/dial-face-clean.png`、`cutouts/dial-face.png`、`cutouts/dial-hand.png`、`cutouts/dial-index.png` | 无指针的干净表盘用于封面与尺度页（数字落入表盘但不与红针、轴心打架）；带红针表盘用于月度、项目、产品索引与方法分区；独立红针用于去向页仪表与收尾；刻度小条落在封面、尺度、月度、项目、索引与收尾 |
+| `xdr-noir` | `xdr-lightfield.jpg`；`xdr-lens.png`、`xdr-ribbon.png` | 封面显示屏内嵌光场图；光带落在封面下方；圆形镜片与光带进入尺度卡、月度图背景、去向页边缘、项目卡、产品卡、收尾小屏 |
+| `orvane-swiss` | `orvane-fold.png`、`orvane-ink-strip.png`、`orvane-sage-disc.png` | 红色折纸作为图版分布在封面、尺度、去向、项目、方法、收尾；墨痕条与灰绿圆章穿插在封面、月度、索引与项目页 |
+| `quad-montage` | `quad-browser.png`、`quad-terminal.png`、`quad-check.png` | 浏览器窗落在封面、尺度、去向；终端卡落在封面、产品索引、收尾；审批贴纸落在封面、月度与项目标题 |
+| `parasol-passing` | `parasol-cover.jpg`；`parasol-umbrella.png`、`parasol-branch.png`、`parasol-boat.png` | 封面整幅街景；雨伞在封面与收尾；枝叶在尺度与月度页；纸船在尺度、月度、项目收束条 |
+| `kern-type` | `kern-ribbon.png`、`kern-shard.png`、`kern-strip.png` | 缎带落在封面、月度、去向、项目、收尾；碎片落在封面、项目、工具页；荧光纸条落在尺度、去向、产品索引、收尾 |
+| `shutter-spread` | `shutter-curl.png`、`shutter-strip.png` | 卷角落在封面红页、尺度、月度、项目、工具、收尾；撕纸带落在封面、月度、产品索引、工具与收尾 |
+| `riso-print` | `riso-sun.png`、`riso-checker.png`、`riso-arrow.png` | 太阳贴纸落在封面、月度、去向、收尾；棋盘格纸带落在封面、尺度、产品索引；箭头落在封面、去向、收尾 |
+| `dial-index` | `dial-face-clean.png`、`dial-face.png`、`dial-hand.png`、`dial-index.png` | 无指针的干净表盘用于封面与尺度页（数字落入表盘但不与红针、轴心打架）；带红针表盘用于月度、项目、产品索引与方法分区；独立红针用于去向页仪表与收尾；刻度小条落在封面、尺度、月度、项目、索引与收尾 |
 
 ## 风格语法
 
@@ -65,7 +65,7 @@
 1. 内置 `image_gen` 生成透明背景 PNG（`transparent_background=true`），一次只生成一个主题元素；按「主体 / 轮廓 / 材质 / 光线 / 色板 / 透明背景 / 禁止项」写完整提示词。
 2. 透明素材先裁掉多余透明边，再用 `pngquant` 压缩；单张尽量控制在 50 KB 内。整幅背景 JPEG 控制在 150 KB 内（`parasol-cover.jpg` 为 810×1013、约 150 KB）。
 3. 每次内嵌都会重复一份 Base64：同一素材在一套内使用 3–9 次时要核算总量；`long.svg` 必须 `<640 KB`。
-4. 文件名和清单放在 `assets/cutouts/`；旧版完整大图（`assets/*.jpg`）保留但不再作为唯一主视觉。
+4. 文件名和清单平铺在 `assets/` 下（不再放 `cutouts/` 子目录，以满足 WorkBuddy 等平台“根目录/二级目录/文件”的层级限制）；旧版完整大图（`assets/*.jpg`）保留但不再作为唯一主视觉。
 
 当前匿名 Demo Agent 示例（含个人介绍，共 11 屏）的 8 套主交付手动滚动版为 396–583 KB，定时叙事版为 449–626 KB，静态版为 389–577 KB，全部低于 640 KB 上限。个人介绍页、AI 展望页与逐日热力页以字体、图形和数据密度为主，部分主题复用整屏场景而不额外叠加抠图，避免重复 Base64 挤压体积余量。
 
