@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ai-year-review-svg/year-snapshot.schema.json",
+  "$id": "ai-summary-svg/year-snapshot.schema.json",
   "title": "Agent-neutral annual review snapshot",
   "type": "object",
   "required": [

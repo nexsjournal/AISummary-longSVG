@@ -1,5 +1,5 @@
 ---
-name: ai-year-review-svg
+name: ai-summary-svg
 description: 在 WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等环境中，把用户过去一年在任一 AI Agent 上的项目、会话、开发与交付记录，一次性制作成可手动滚动的微信公众号动态 SMIL SVG 长图。默认自动脱敏、不给用户增加风格选择题，直出 8 套成品和一个推荐发布版。
 ---
 

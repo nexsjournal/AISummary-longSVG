@@ -1,4 +1,4 @@
-# AI Year Review SVG
+# AI Summary SVG
 
 **把你在任意 AI Agent 上过去一年的项目记录，一句直出成可手动滚动的微信公众号动态 SVG 长图。**
 
@@ -8,7 +8,7 @@
 [![SMIL](https://img.shields.io/badge/animation-pure%20SMIL-EA4AAA.svg)](#动效设计)
 [![Agent Agnostic](https://img.shields.io/badge/agent-WorkBuddy%20%7C%20DeepSeek%20%7C%20Tree%20%7C%20Doubao%20%7C%20Qwen-6C5CE7.svg)](#支持的-agent)
 
-AI Year Review SVG 是一套 Agent 中立的开源 Skill。它先确定你要总结的 Agent 与年份，再把会话导出、项目清单或工作区记录聚合成统一事实快照，最后生成 8 套原创视觉系统和一份推荐发布版。
+AI Summary SVG（`ai-summary-svg`）是一套 Agent 中立的开源 Skill。它先确定你要总结的 Agent 与年份，再把会话导出、项目清单或工作区记录聚合成统一事实快照，最后生成 8 套原创视觉系统和一份推荐发布版。
 
 它不绑定 Codex。WorkBuddy、DeepSeek、Tree/Trae、豆包、通义千问、Codex、Claude Code 等平台都可以使用同一套 Skill；真正的限制只有平台能否读取用户授权的数据并执行本仓库脚本。
 
@@ -38,7 +38,7 @@ AI Year Review SVG 是一套 Agent 中立的开源 Skill。它先确定你要总
 | 通义千问 | 导出记录、知识库/应用日志或核验后的数据 | 整理为统一快照后渲染 |
 | Codex / Claude Code | 本地会话、项目目录、Git 和用户授权汇总 | 可直接生成快照与整套模板 |
 
-不同版本的可导出字段可能不同。Skill 不会假设某家平台在每台设备上都有固定日志路径，也不伪造平台 API。适配说明与能力边界见 [`references/agent-adapters.md`](ai-year-review-svg/references/agent-adapters.md)。
+不同版本的可导出字段可能不同。Skill 不会假设某家平台在每台设备上都有固定日志路径，也不伪造平台 API。适配说明与能力边界见 [`references/agent-adapters.md`](ai-summary-svg/references/agent-adapters.md)。
 
 ## 快速开始
 
@@ -51,10 +51,10 @@ cd AISummary-longSVG
 
 ### 1. 从通用记录生成快照
 
-`records.json` 中每条记录至少提供 `started_at`、`project` 和 `category`；可选提供 `tokens`（或 `total_tokens`）用于逐日热力的深浅分档。个人介绍（`profile`）与展望文案（`outlook`）直接写在年度快照中，均为可选。完整记录示例见 [`agent-records.example.json`](ai-year-review-svg/references/agent-records.example.json)。
+`records.json` 中每条记录至少提供 `started_at`、`project` 和 `category`；可选提供 `tokens`（或 `total_tokens`）用于逐日热力的深浅分档。个人介绍（`profile`）与展望文案（`outlook`）直接写在年度快照中，均为可选。完整记录示例见 [`agent-records.example.json`](ai-summary-svg/references/agent-records.example.json)。
 
 ```bash
-python3 ai-year-review-svg/scripts/aggregate_records.py \
+python3 ai-summary-svg/scripts/aggregate_records.py \
   --records path/to/records.json \
   --agent WorkBuddy \
   --invoked-in DeepSeek \
@@ -71,7 +71,7 @@ examples/demo-agent-2026/data/year_snapshot.json
 ### 2. 一次性直出
 
 ```bash
-python3 ai-year-review-svg/scripts/render_year.py \
+python3 ai-summary-svg/scripts/render_year.py \
   --data path/to/year_snapshot.json \
   --out path/to/output \
   --gallery
@@ -82,24 +82,24 @@ python3 ai-year-review-svg/scripts/render_year.py \
 ### 3. 校验
 
 ```bash
-python3 ai-year-review-svg/scripts/validate_svg.py path/to/output
+python3 ai-summary-svg/scripts/validate_svg.py path/to/output
 ```
 
 校验器会检查禁用标签、事件属性、动画属性、内嵌图片、尺寸、屏数与单文件体积。
 
 ## 一句话调用 Skill
 
-把 `ai-year-review-svg/` 复制到平台的 Skill / 工作区目录，然后发送：
+把 `ai-summary-svg/` 复制到平台的 Skill / 工作区目录，然后发送：
 
 ```text
-用 ai-year-review-svg，总结我 2026 年在 WorkBuddy 上的全部项目和开发记录。
+用 ai-summary-svg，总结我 2026 年在 WorkBuddy 上的全部项目和开发记录。
 敏感项目自动脱敏，不用让我选风格，直接生成最终公众号 SVG。
 ```
 
 换平台时只改“总结对象”和 `invoked_in`：
 
 ```text
-在 DeepSeek 里调用 ai-year-review-svg，总结我 2026 年在豆包上的记录；
+在 DeepSeek 里调用 ai-summary-svg，总结我 2026 年在豆包上的记录；
 客户项目只显示别名和区间，直接直出。
 ```
 
@@ -112,7 +112,7 @@ python3 ai-year-review-svg/scripts/validate_svg.py path/to/output
 5. 渲染 8 套模板、手动滚动主版、定时叙事版与静态版。
 6. 校验并交付 `final/`、完整风格库和本地画廊。
 
-完整 Agent 指令见 [`ai-year-review-svg/SKILL.md`](ai-year-review-svg/SKILL.md)。
+完整 Agent 指令见 [`ai-summary-svg/SKILL.md`](ai-summary-svg/SKILL.md)。
 
 ## 8 套视觉系统
 
@@ -204,7 +204,7 @@ output/
 }
 ```
 
-完整 JSON Schema：[`year-snapshot.schema.json`](ai-year-review-svg/references/year-snapshot.schema.json)。
+完整 JSON Schema：[`year-snapshot.schema.json`](ai-summary-svg/references/year-snapshot.schema.json)。
 
 旧字段 `codex_turn_runtime_hours` 仍可读取；新数据统一使用 `agent_turn_runtime_hours`。
 
@@ -217,10 +217,10 @@ output/
 使用 `--visibility` 指定展示策略：
 
 ```bash
-python3 ai-year-review-svg/scripts/render_year.py \
+python3 ai-summary-svg/scripts/render_year.py \
   --data path/to/year_snapshot.json \
   --out path/to/output \
-  --visibility ai-year-review-svg/references/project-visibility.example.json \
+  --visibility ai-summary-svg/references/project-visibility.example.json \
   --gallery
 ```
 
@@ -229,7 +229,7 @@ python3 ai-year-review-svg/scripts/render_year.py \
 - `only_show`：只展示白名单项目。
 - 未指定策略时仍自动遮蔽客户、内部、机密与未发布标记，并清除邮箱、手机号、密钥与长令牌。
 
-规则文档：[`project-visibility.md`](ai-year-review-svg/references/project-visibility.md)。
+规则文档：[`project-visibility.md`](ai-summary-svg/references/project-visibility.md)。
 
 ## 公众号兼容
 
@@ -246,7 +246,7 @@ python3 ai-year-review-svg/scripts/render_year.py \
 .
 ├── README.md
 ├── LICENSE
-├── ai-year-review-svg/
+├── ai-summary-svg/
 │   ├── SKILL.md
 │   ├── scripts/
 │   │   ├── aggregate_records.py
@@ -267,9 +267,9 @@ python3 ai-year-review-svg/scripts/render_year.py \
 ## 开发与验证
 
 ```bash
-python3 -m py_compile ai-year-review-svg/scripts/*.py
-python3 ai-year-review-svg/scripts/validate_svg.py examples/demo-agent-2026/style-library
-python3 ai-year-review-svg/scripts/validate_svg.py examples/demo-agent-2026/privacy-demo
+python3 -m py_compile ai-summary-svg/scripts/*.py
+python3 ai-summary-svg/scripts/validate_svg.py examples/demo-agent-2026/style-library
+python3 ai-summary-svg/scripts/validate_svg.py examples/demo-agent-2026/privacy-demo
 ```
 
 验证重点：

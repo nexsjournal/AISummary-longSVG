@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "ai-year-review-svg" / "scripts"))
+sys.path.insert(0, str(ROOT / "ai-summary-svg" / "scripts"))
 
 from snapshot import aggregate_records  # noqa: E402
 

@@ -18,15 +18,15 @@
 ```bash
 python3 generate_demo.py
 
-python3 ../../ai-year-review-svg/scripts/render_year.py \
+python3 ../../ai-summary-svg/scripts/render_year.py \
   --data data/year_snapshot.json \
   --out style-library \
   --gallery
 
-python3 ../../ai-year-review-svg/scripts/render_year.py \
+python3 ../../ai-summary-svg/scripts/render_year.py \
   --data data/year_snapshot.json \
   --out privacy-demo \
-  --visibility ../../ai-year-review-svg/references/project-visibility.example.json \
+  --visibility ../../ai-summary-svg/references/project-visibility.example.json \
   --gallery
 ```
 
