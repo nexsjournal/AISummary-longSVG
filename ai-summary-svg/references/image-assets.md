@@ -80,6 +80,7 @@
 3. 每次内嵌都会重复一份 Base64：同一素材在一套内使用 2–9 次时要核算总量；`long.svg` 必须 `<640 KB`。本轮为腾出空间，将高频 `riso-sun`、`riso-arrow`、`quad-check`、`dial-face*` 缩到 240–300px / 40–48 色，保留视觉清晰度。
 4. 文件名和清单平铺在 `assets/` 下（不再放 `cutouts/` 子目录，以满足 WorkBuddy 等平台“根目录/二级目录/文件”的层级限制）；只保留实际内嵌的 `xdr-lightfield.jpg` 与 `parasol-cover.jpg`，不再保留未使用的旧版大图。
 5. 新增素材同时进入 `assets/wechat-vectors.json`；路径化后 `wechat-growing.svg` 比带位图的 `long.svg` 更小。
+6. SkillHub 网页端禁止上传二进制文件；SkillHub 包会自动排除 PNG/JPEG，并把原字节写入文本文件 `assets/asset-bundle.json`。WorkBuddy 包保留原始位图，两边都由 `tools/package_skill.py` 生成。
 
 当前匿名 Demo Agent 示例（含个人介绍，共 11 屏）的 8 套：手动滚动版 333.3–530.6 KB，定时叙事版 431.6–637.7 KB，静态版 327.6–508.2 KB，公众号自动增长版 255.3–423.4 KB，全部低于 640 KB；杏色穿行仍保留 13 个透明/场景素材，新增 21 个素材散布到其余 7 套的封面、尺度页、产品索引舞台与工具页。
 

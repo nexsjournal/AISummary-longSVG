@@ -104,6 +104,28 @@ THEME_ORDER = list(THEMES)
 RECOMMENDED_THEME = "xdr-noir"
 ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 _ASSET_URI_CACHE: dict[str, str] = {}
+_ASSET_BUNDLE_CACHE: dict[str, str] | None = None
+
+
+def _load_asset_bundle() -> dict[str, str]:
+    """Load data-URI assets used by text-only platform packages."""
+    global _ASSET_BUNDLE_CACHE
+    if _ASSET_BUNDLE_CACHE is not None:
+        return _ASSET_BUNDLE_CACHE
+    bundle_path = ASSET_DIR / "asset-bundle.json"
+    if not bundle_path.exists():
+        _ASSET_BUNDLE_CACHE = {}
+        return _ASSET_BUNDLE_CACHE
+    payload = json.loads(bundle_path.read_text(encoding="utf-8"))
+    assets = payload.get("assets") if isinstance(payload, dict) else None
+    if not isinstance(assets, dict):
+        raise ValueError(f"无效的纯文本素材包：{bundle_path}")
+    _ASSET_BUNDLE_CACHE = {
+        str(name): str(uri)
+        for name, uri in assets.items()
+        if isinstance(name, str) and isinstance(uri, str)
+    }
+    return _ASSET_BUNDLE_CACHE
 
 
 def asset_data_uri(filename: str) -> str:
@@ -118,6 +140,10 @@ def asset_data_uri(filename: str) -> str:
         if flat_path.exists():
             path = flat_path
     if not path.exists():
+        bundled = _load_asset_bundle().get(Path(filename).name)
+        if bundled:
+            _ASSET_URI_CACHE[filename] = bundled
+            return bundled
         raise FileNotFoundError(f"Missing raster asset: {path}")
     mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
     encoded = base64.b64encode(path.read_bytes()).decode("ascii")

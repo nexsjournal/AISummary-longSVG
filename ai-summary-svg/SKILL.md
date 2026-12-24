@@ -15,7 +15,7 @@ examples_zh:
 examples_en:
   - "Summarize my 2026 WorkBuddy projects into a WeChat SVG year-in-review."
   - "Turn my DeepSeek project export into an animated annual review long image."
-version: "1.1.0"
+version: "1.1.1"
 author: "nexsjournal"
 license: MIT
 homepage: https://github.com/nexsjournal/AISummary-longSVG
@@ -171,6 +171,8 @@ python3 scripts/sanitize_wechat_svg.py path/to/article-fragment.html \
 ```bash
 python3 scripts/build_vector_assets.py --quality compact --max-dim 420
 ```
+
+SkillHub 纯文本包不携带 PNG/JPEG，而是把它们写入 `assets/asset-bundle.json` 的 data URI；`asset_data_uri()` 在找不到原图时会自动读取该文件，不需要改成外链或转义路径。
 
 没有公众号草稿权限或用户禁止同步时，只能报告本地清洗与浏览器实测结论；真机微信保存后回读仍需号主确认。
 

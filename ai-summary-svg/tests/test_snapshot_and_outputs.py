@@ -16,6 +16,7 @@ import re
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import render_year_v2 as renderer_v2  # noqa: E402
 from render_year_v2 import (  # noqa: E402
     THEMES,
     activity_calendar,
@@ -322,6 +323,36 @@ class ActivityPageTests(unittest.TestCase):
 
 
 class OutputTests(unittest.TestCase):
+    def test_text_only_asset_bundle_fallback(self) -> None:
+        original_dir = renderer_v2.ASSET_DIR
+        original_uri_cache = dict(renderer_v2._ASSET_URI_CACHE)
+        original_bundle_cache = renderer_v2._ASSET_BUNDLE_CACHE
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                assets = Path(temp)
+                data_uri = "data:image/png;base64,AA=="
+                (assets / "asset-bundle.json").write_text(
+                    json.dumps(
+                        {
+                            "format": "data-uri-assets-v1",
+                            "assets": {"example.png": data_uri},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                renderer_v2.ASSET_DIR = assets
+                renderer_v2._ASSET_URI_CACHE.clear()
+                renderer_v2._ASSET_BUNDLE_CACHE = None
+                self.assertEqual(
+                    renderer_v2.asset_data_uri("cutouts/example.png"),
+                    data_uri,
+                )
+        finally:
+            renderer_v2.ASSET_DIR = original_dir
+            renderer_v2._ASSET_URI_CACHE.clear()
+            renderer_v2._ASSET_URI_CACHE.update(original_uri_cache)
+            renderer_v2._ASSET_BUNDLE_CACHE = original_bundle_cache
+
     def test_workbuddy_scroll_safe_output(self) -> None:
         data = aggregate_records(sample_records(), "WorkBuddy", 2027)
         data["profile"] = {"name": "Lin", "role": "独立开发者", "bio": "用 AI 把想法做成作品。"}

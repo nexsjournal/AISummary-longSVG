@@ -271,10 +271,22 @@ python3 ai-summary-svg/scripts/render_year.py \
 ├── examples/demo-agent-2026/
 │   ├── generate_demo.py
 │   └── data/year_snapshot.json
+├── tools/
+│   └── package_skill.py          # SkillHub / WorkBuddy 上传包构建与校验
 └── docs/
     ├── previews/             # README 预览图与 8 套封面
     └── wechat-svg-compatibility.md
 ```
+
+## 发布打包
+
+```bash
+python3 tools/package_skill.py
+```
+
+- SkillHub：`dist/ai-summary-svg-<version>.zip`。包内只保留 UTF-8 文本；PNG/JPEG 会转存到 `assets/asset-bundle.json`，渲染器缺失原图时自动回退读取。
+- WorkBuddy：`dist/ai-summary-svg.zip`。文件名不带版本号，保留原始位图素材。
+- 两个包都只包含运行文件，不包含测试、图标、内部升级报告、缓存或 `.DS_Store`。
 
 ## 开发与验证
 
