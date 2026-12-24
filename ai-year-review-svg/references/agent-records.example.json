@@ -1,0 +1,40 @@
+{
+  "agent": {
+    "name": "WorkBuddy",
+    "invoked_in": "WorkBuddy",
+    "vendor": "",
+    "surface": "desktop",
+    "source": "平台导出的年度会话记录"
+  },
+  "records": [
+    {
+      "started_at": "2026-01-12T09:30:00+08:00",
+      "project": "年度内容中台",
+      "workspace_dir": "annual-content-hub",
+      "category": "产品与应用",
+      "duration_hours": 3.2,
+      "turns": 18,
+      "summary": "完成内容采集、审核流和发布看板",
+      "is_git_repo": true
+    },
+    {
+      "started_at": "2026-02-03T14:10:00+08:00",
+      "project": "Research Kit",
+      "workspace_dir": "research-kit",
+      "category": "AI · Skill · Agent",
+      "duration_hours": 1.8,
+      "turns": 11,
+      "summary": "补齐资料检索、引用核验与报告模板",
+      "is_git_repo": true
+    },
+    {
+      "started_at": "2026-02-18T20:00:00+08:00",
+      "project": "品牌栏目",
+      "workspace_dir": "brand-column",
+      "category": "内容与品牌",
+      "duration_hours": 1.1,
+      "turns": 7,
+      "summary": "完成选题库与月度栏目视觉规范"
+    }
+  ]
+}

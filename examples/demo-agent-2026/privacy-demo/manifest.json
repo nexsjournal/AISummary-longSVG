@@ -1,0 +1,106 @@
+{
+  "title": "2026 Demo Agent 年度项目总结",
+  "agent": "Demo Agent",
+  "year": "2026",
+  "motion_modes": {
+    "primary": "manual-scroll",
+    "primary_files": [
+      "long.svg",
+      "article.html",
+      "preview.html"
+    ],
+    "alternate": "timeline",
+    "alternate_files": [
+      "timeline-long.svg",
+      "timeline-article.html",
+      "timeline-preview.html"
+    ],
+    "static": [
+      "static-long.svg"
+    ]
+  },
+  "final_theme": "xdr-noir",
+  "final_directory": "final",
+  "themes": [
+    {
+      "theme": "xdr-noir",
+      "scroll_kb": 440,
+      "timeline_kb": 471,
+      "static_kb": 437,
+      "article_kb": 440
+    },
+    {
+      "theme": "orvane-swiss",
+      "scroll_kb": 334,
+      "timeline_kb": 375,
+      "static_kb": 331,
+      "article_kb": 334
+    },
+    {
+      "theme": "quad-montage",
+      "scroll_kb": 494,
+      "timeline_kb": 526,
+      "static_kb": 491,
+      "article_kb": 494
+    },
+    {
+      "theme": "parasol-passing",
+      "scroll_kb": 510,
+      "timeline_kb": 543,
+      "static_kb": 507,
+      "article_kb": 510
+    },
+    {
+      "theme": "kern-type",
+      "scroll_kb": 478,
+      "timeline_kb": 512,
+      "static_kb": 476,
+      "article_kb": 478
+    },
+    {
+      "theme": "shutter-spread",
+      "scroll_kb": 475,
+      "timeline_kb": 504,
+      "static_kb": 472,
+      "article_kb": 475
+    },
+    {
+      "theme": "riso-print",
+      "scroll_kb": 505,
+      "timeline_kb": 537,
+      "static_kb": 503,
+      "article_kb": 505
+    },
+    {
+      "theme": "dial-index",
+      "scroll_kb": 497,
+      "timeline_kb": 544,
+      "static_kb": 495,
+      "article_kb": 497
+    }
+  ],
+  "visibility": {
+    "masked_count": 1,
+    "hidden_count": 2,
+    "has_restricted": true,
+    "auto_mask_sensitive": true,
+    "atlas_counts": {
+      "产品与应用": {
+        "original": 3,
+        "visible": 3
+      },
+      "AI · Skill · Agent": {
+        "original": 3,
+        "visible": 1
+      },
+      "内容与品牌": {
+        "original": 1,
+        "visible": 1
+      },
+      "游戏 · 3D · 实验": {
+        "original": 1,
+        "visible": 1
+      }
+    }
+  }
+}

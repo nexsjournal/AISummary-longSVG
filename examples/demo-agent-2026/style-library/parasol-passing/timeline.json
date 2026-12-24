@@ -1,0 +1,53 @@
+{
+  "title": "2026 Demo Agent 年度项目总结",
+  "style": "parasol-passing",
+  "style_name": "杏色穿行",
+  "agent": "Demo Agent",
+  "primary_motion": "manual_scroll",
+  "ambient_loops": 8,
+  "width": 1080,
+  "height": 15360,
+  "screens": [
+    {
+      "screen": 0,
+      "name": "封面",
+      "start": 0.0
+    },
+    {
+      "screen": 1,
+      "name": "年度尺度",
+      "start": 6.0
+    },
+    {
+      "screen": 2,
+      "name": "月度节奏",
+      "start": 12.0
+    },
+    {
+      "screen": 3,
+      "name": "时间去向",
+      "start": 18.0
+    },
+    {
+      "screen": 4,
+      "name": "核心项目",
+      "start": 24.0
+    },
+    {
+      "screen": 5,
+      "name": "产品索引",
+      "start": 30.0
+    },
+    {
+      "screen": 6,
+      "name": "工具、内容与实验",
+      "start": 36.0
+    },
+    {
+      "screen": 7,
+      "name": "明年继续",
+      "start": 42.0
+    }
+  ],
+  "total_seconds": 45.2
+}

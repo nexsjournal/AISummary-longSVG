@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai-year-review-svg/year-snapshot.schema.json",
+  "title": "Agent-neutral annual review snapshot",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "title",
+    "subtitle",
+    "as_of",
+    "range",
+    "agent",
+    "totals",
+    "monthly",
+    "categories",
+    "flagship_lines",
+    "project_atlas"
+  ],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "title": { "type": "string", "minLength": 1 },
+    "subtitle": { "type": "string" },
+    "as_of": { "type": "string" },
+    "year": { "type": ["string", "integer"] },
+    "agent": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "invoked_in": { "type": "string" },
+        "vendor": { "type": "string" },
+        "surface": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "range": {
+      "type": "object",
+      "properties": {
+        "first_session": { "type": "string" },
+        "last_session": { "type": "string" },
+        "calendar_days": { "type": "integer", "minimum": 1 },
+        "year": { "type": ["string", "integer"] }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "valid_top_level_sessions",
+        "normalized_workspaces",
+        "active_days",
+        "agent_turn_runtime_hours"
+      ]
+    },
+    "monthly": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["month", "sessions", "active_days"],
+        "properties": {
+          "month": { "type": "string", "pattern": "^(0[1-9]|1[0-2])$" },
+          "sessions": { "type": "integer", "minimum": 0 },
+          "active_days": { "type": "integer", "minimum": 0 },
+          "theme": { "type": "string" },
+          "incomplete": { "type": "boolean" }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7
+    },
+    "flagship_lines": {
+      "type": "array",
+      "maxItems": 4
+    },
+    "project_atlas": {
+      "type": "object"
+    }
+  }
+}

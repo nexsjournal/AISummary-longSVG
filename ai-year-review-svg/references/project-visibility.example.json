@@ -1,0 +1,24 @@
+{
+  "show": [
+    "Atlas Notes",
+    "Field Journal"
+  ],
+  "hide": [
+    "Echo Skill",
+    "Delta Lab"
+  ],
+  "mask": [
+    {
+      "match": "Grove Game",
+      "alias": "某互动合作项目",
+      "summary": "互动玩法与内容体验",
+      "sessions_range": "约 5–15 次",
+      "hours_range": "约 10–30 h",
+      "period": "2026 Q4"
+    }
+  ],
+  "only_show": [],
+  "auto_mask_sensitive": true,
+  "sensitive_action": "mask"
+}
+

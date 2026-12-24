@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "title": "2026 Demo Agent 年度项目总结",
+  "subtitle": "104 次协作与 8 个工作现场",
+  "as_of": "2026-12-25",
+  "year": "2026",
+  "range": {
+    "first_session": "2026-05-02",
+    "last_session": "2026-12-25",
+    "calendar_days": 238,
+    "year": 2026
+  },
+  "agent": {
+    "name": "Demo Agent",
+    "invoked_in": "Local CLI",
+    "vendor": "Example",
+    "surface": "desktop",
+    "source": "deterministic synthetic demo; contains no user data"
+  },
+  "totals": {
+    "valid_top_level_sessions": 104,
+    "normalized_workspaces": 8,
+    "raw_working_directories": 8,
+    "workspaces_with_at_least_3_sessions": 8,
+    "active_days": 96,
+    "agent_turn_runtime_hours": 157.0,
+    "valid_completed_turns_excluding_imported_outlier": 648,
+    "own_or_collaborative_git_repositories": 5,
+    "codex_turn_runtime_hours": 157.0
+  },
+  "monthly": [
+    {
+      "month": "05",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": true
+    },
+    {
+      "month": "06",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "07",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "08",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "09",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "10",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "11",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": false
+    },
+    {
+      "month": "12",
+      "sessions": 13,
+      "active_days": 12,
+      "theme": "产品与应用",
+      "incomplete": true
+    }
+  ],
+  "categories": [
+    {
+      "name": "产品与应用",
+      "sessions": 48
+    },
+    {
+      "name": "AI · Skill · Agent",
+      "sessions": 24
+    },
+    {
+      "name": "内容与品牌",
+      "sessions": 16
+    },
+    {
+      "name": "工程与工具",
+      "sessions": 8
+    },
+    {
+      "name": "游戏 · 3D · 实验",
+      "sessions": 8
+    }
+  ],
+  "flagship_lines": [
+    {
+      "name": "Atlas Notes",
+      "sessions": 24,
+      "hours": 41.4,
+      "completed_turns": 144,
+      "period": "2026-05-17—2026-12-15",
+      "summary": "文档整理、离线检索与导出流程；完成第 12 月迭代与验证；文档整理、离线检索与导出流程；完成第 11 月迭代与验证；文档整理、离线检索与导出流程；完成第 10 月迭代与验证"
+    },
+    {
+      "name": "Beacon Studio",
+      "sessions": 16,
+      "hours": 24.4,
+      "completed_turns": 96,
+      "period": "2026-05-19—2026-12-16",
+      "summary": "组件系统、预览画布与发布链路；完成第 12 月迭代与验证；组件系统、预览画布与发布链路；完成第 11 月迭代与验证；组件系统、预览画布与发布链路；完成第 10 月迭代与验证"
+    },
+    {
+      "name": "Delta Lab",
+      "sessions": 16,
+      "hours": 24.4,
+      "completed_turns": 128,
+      "period": "2026-05-23—2026-12-20",
+      "summary": "研究助手、引用核验与评测样本；完成第 12 月迭代与验证；研究助手、引用核验与评测样本；完成第 11 月迭代与验证；研究助手、引用核验与评测样本；完成第 10 月迭代与验证"
+    },
+    {
+      "name": "Field Journal",
+      "sessions": 16,
+      "hours": 24.4,
+      "completed_turns": 96,
+      "period": "2026-05-02—2026-12-24",
+      "summary": "选题库、栏目模板与编辑流程；完成第 12 月迭代与验证；选题库、栏目模板与编辑流程；完成第 11 月迭代与验证；选题库、栏目模板与编辑流程；完成第 10 月迭代与验证"
+    }
+  ],
+  "project_atlas": {
+    "产品与应用": [
+      "Atlas Notes",
+      "Beacon Studio",
+      "Canvas Index"
+    ],
+    "AI · Skill · Agent": [
+      "Delta Lab",
+      "Echo Skill",
+      "Harbor Kit"
+    ],
+    "内容与品牌": [
+      "Field Journal"
+    ],
+    "游戏 · 3D · 实验": [
+      "Grove Game"
+    ]
+  },
+  "source_audit": {
+    "input_records": 104,
+    "used_records": 104,
+    "skipped_records": 0,
+    "coverage": "records supplied by the host platform or user export"
+  },
+  "_agent": {
+    "name": "Demo Agent",
+    "mark": "DEMO AGENT"
+  }
+}
